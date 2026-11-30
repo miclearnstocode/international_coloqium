@@ -3,6 +3,7 @@ import smtplib
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity
+from sqlalchemy.orm import load_only
 from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, User, db
 from utils.acceptance_email import send_acceptance_email, send_rejection_email
 from utils.decorators import evaluator_required, super_admin_required
@@ -59,26 +60,42 @@ def decision_query():
 @evaluation_bp.get('/api/admin/abstract-decisions')
 @super_admin_required
 def list_decisions():
-    rows = decision_query().add_entity(AbstractPaymentProof).add_entity(AbstractEvaluatorDecision).add_columns(User.full_name).outerjoin(
-        AbstractPaymentProof, AbstractPaymentProof.submission_id == AbstractSubmission.id,
-    ).outerjoin(
-        AbstractEvaluatorDecision,
-        (AbstractEvaluatorDecision.submission_id == AbstractSubmission.id)
-        & (AbstractEvaluatorDecision.status == AbstractSubmission.status),
-    ).outerjoin(
-        User, User.id == AbstractEvaluatorDecision.evaluator_id,
-    ).filter(AbstractSubmission.status.in_(('pending', 'accepted', 'rejected'))).all()
+    rows = (
+        decision_query()
+        .add_entity(AbstractPaymentProof)
+        .add_entity(AbstractEvaluatorDecision)
+        .add_columns(User.full_name)
+        .outerjoin(AbstractPaymentProof, AbstractPaymentProof.submission_id == AbstractSubmission.id)
+        .outerjoin(AbstractEvaluatorDecision, AbstractEvaluatorDecision.submission_id == AbstractSubmission.id)
+        .outerjoin(User, User.id == AbstractEvaluatorDecision.evaluator_id)
+        .filter(AbstractSubmission.status.in_(('pending', 'accepted', 'rejected')))
+        .options(load_only(
+            AbstractSubmission.id,
+            AbstractSubmission.research_title,
+            AbstractSubmission.author,
+            AbstractSubmission.email_address,
+            AbstractSubmission.status,
+            AbstractSubmission.created_at,
+        ))
+        .all()
+    )
     decisions = []
     for submission, acceptance, rejection, proof, evaluation, evaluator_name in rows:
         notification = {'accepted': acceptance, 'rejected': rejection}.get(submission.status)
         sent_at = notification.sent_at if notification else None
+        # MySQL can return a legacy zero DATETIME as a string.
+        sent_at = sent_at if isinstance(sent_at, datetime) else None
+        decided_by = None
+        if evaluation and evaluation.status == submission.status:
+            decided_by = evaluator_name or evaluation.evaluator_name
         decisions.append({
             'id': submission.id,
             'research_title': submission.research_title,
             'author': submission.author,
             'email_address': submission.email_address,
             'status': submission.status,
-            'evaluator_name': (evaluator_name or evaluation.evaluator_name) if evaluation else None,
+            'created_at': submission.created_at.isoformat() if isinstance(submission.created_at, datetime) else None,
+            'evaluator_name': decided_by,
             'rejection_reason': rejection.reason if rejection and submission.status == 'rejected' else None,
             'email_status': 'sent' if sent_at else 'pending' if notification else 'untracked',
             'email_sent_at': sent_at.replace(tzinfo=timezone.utc).isoformat() if sent_at else None,

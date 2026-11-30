@@ -55,7 +55,7 @@ export default function LoginPage() {
               router.replace("/evaluator");
               return;
             } else if (user.role === "admin") {
-              router.replace("/admin");
+              router.replace("/dashboard");
               return;
             } else {
               router.replace("/submission");
@@ -119,7 +119,7 @@ export default function LoginPage() {
         if (data.user.role === "evaluator") {
           router.push("/evaluator");
         } else if (data.user.role === "admin") {
-          router.push("/admin");
+          router.push("/dashboard");
         } else {
           router.push("/submission");
         }
