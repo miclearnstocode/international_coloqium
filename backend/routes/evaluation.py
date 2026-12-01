@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 import smtplib
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.orm import load_only
 from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, User, db
 from utils.acceptance_email import send_acceptance_email, send_rejection_email
 from utils.decorators import evaluator_required, super_admin_required
+from utils.evaluator_report_pdf import generate_evaluator_report_pdf
 
 evaluation_bp = Blueprint('evaluation', __name__)
 
@@ -32,6 +33,48 @@ def list_submissions():
             entry['rejection_reason'] = rejection.reason
         submissions.append(entry)
     response = jsonify({'submissions': submissions})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@evaluation_bp.post('/api/evaluator/submissions/export')
+@evaluator_required
+def export_submissions():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'detail': 'Export filters are required.'}), 400
+
+    status = data.get('status')
+    track = data.get('track')
+    specific_track = data.get('specific_track')
+    if status not in ('all', 'pending', 'accepted', 'rejected'):
+        return jsonify({'detail': 'Choose all, pending, accepted, or rejected submissions.'}), 400
+    if any(value is not None and not isinstance(value, str) for value in (track, specific_track)):
+        return jsonify({'detail': 'Track and sub-track filters must be text.'}), 400
+    if (track and len(track) > 255) or (specific_track and len(specific_track) > 255):
+        return jsonify({'detail': 'Track and sub-track filters are too long.'}), 400
+
+    query = AbstractSubmission.query
+    if status != 'all':
+        query = query.filter(AbstractSubmission.status == status)
+    if track:
+        query = query.filter(AbstractSubmission.selected_track == track)
+    if specific_track:
+        query = query.filter(AbstractSubmission.specific_track == specific_track)
+    submissions = query.order_by(
+        AbstractSubmission.created_at.desc(),
+        AbstractSubmission.id.desc(),
+    ).all()
+    if not submissions:
+        return jsonify({'detail': 'No submissions match the selected filters.'}), 404
+
+    pdf = generate_evaluator_report_pdf(submissions, status, track, specific_track)
+    response = send_file(
+        pdf,
+        mimetype='application/pdf',
+        as_attachment=False,
+        download_name='evaluator-submissions.pdf',
+    )
     response.headers['Cache-Control'] = 'no-store'
     return response
 

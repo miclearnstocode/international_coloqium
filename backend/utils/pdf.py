@@ -12,12 +12,7 @@ def generate_abstract_pdf(data):
     buffer.close()
     
     # Page dimensions
-    doc = SimpleDocTemplate(
-        file_path, 
-        pagesize=letter,
-        rightMargin=54, leftMargin=54,
-        topMargin=54, bottomMargin=54
-    )
+    doc = SimpleDocTemplate(file_path, pagesize=letter,rightMargin=54, leftMargin=54,topMargin=54, bottomMargin=54)
     
     styles = getSampleStyleSheet()
     
@@ -30,79 +25,32 @@ def generate_abstract_pdf(data):
     WHITE = colors.white
     
     # Custom styles
-    event_title_style = ParagraphStyle(
-        'EventTitleStyle',
-        parent=styles['Title'],
-        fontSize=16,
-        spaceAfter=4,
-        textColor=WHITE,
-        alignment=1,
-        fontName='Helvetica-Bold',
-        leading=16
-    )
+    event_title_style = ParagraphStyle('EventTitleStyle', parent=styles['Title'],
+        fontSize=16, spaceAfter=4, textColor=WHITE,
+        alignment=1, fontName='Helvetica-Bold', leading=16)
     
-    event_subtitle_style = ParagraphStyle(
-        'EventSubtitleStyle',
-        parent=styles['Normal'],
-        fontSize=12,
-        spaceAfter=2,
-        textColor=WHITE,
-        alignment=1,
-        fontName='Times-Italic',
-        leading=13
-    )
+    event_subtitle_style = ParagraphStyle('EventSubtitleStyle',
+        parent=styles['Normal'], fontSize=12, spaceAfter=2,
+        textColor=WHITE, alignment=1, fontName='Times-Italic',leading=13)
     
     event_details_style = ParagraphStyle(
-        'EventDetailsStyle',
-        parent=styles['Normal'],
-        fontSize=12,
-        spaceAfter=0,  
-        spaceBefore=0,  
-        textColor=WHITE,
-        alignment=1,
-        fontName='Helvetica',  
-        leading=12,
-    )
+        'EventDetailsStyle',parent=styles['Normal'],fontSize=12,
+        spaceAfter=0, spaceBefore=0,  
+        textColor=WHITE, alignment=1, fontName='Helvetica',  leading=12,)
     
-    form_title_style = ParagraphStyle(
-        'FormTitleStyle',
-        parent=styles['Title'],
-        fontSize=20,
-        spaceAfter=12,
-        textColor=WHITE,
-        alignment=1,
-        fontName='Helvetica-Bold',
-        leading=24
-    )
+    form_title_style = ParagraphStyle('FormTitleStyle',parent=styles['Title'],
+        fontSize=20,spaceAfter=12,textColor=WHITE,
+        alignment=1,fontName='Helvetica-Bold',leading=24)
     
-    section_label_style = ParagraphStyle(
-        'SectionLabelStyle',
-        parent=styles['Normal'],
-        fontSize=12,
-        leading=16,
-        textColor=TEXT_COLOR,
-        fontName='Helvetica-Bold',
-        spaceAfter=4
-    )
+    section_label_style = ParagraphStyle('SectionLabelStyle',
+        parent=styles['Normal'],fontSize=12,leading=16,
+        textColor=TEXT_COLOR,fontName='Helvetica-Bold', spaceAfter=4)
     
-    value_style = ParagraphStyle(
-        'ValueStyle',
-        parent=styles['Normal'],
-        fontSize=11,
-        leading=15,
-        textColor=TEXT_COLOR,
-        spaceAfter=2
-    )
+    value_style = ParagraphStyle('ValueStyle',parent=styles['Normal'],fontSize=11,
+        leading=15,textColor=TEXT_COLOR,spaceAfter=2)
     
-    abstract_style = ParagraphStyle(
-        'AbstractStyle',
-        parent=styles['Normal'],
-        fontSize=11,
-        leading=16,
-        spaceAfter=8,
-        alignment=4,
-        textColor=TEXT_COLOR
-    )
+    abstract_style = ParagraphStyle('AbstractStyle',parent=styles['Normal'],fontSize=11,
+        leading=16,spaceAfter=8,alignment=4,textColor=TEXT_COLOR)
     
     from reportlab.platypus import Table, TableStyle
     
@@ -110,8 +58,7 @@ def generate_abstract_pdf(data):
     
     event_details_text = (
         "11-13 March 2027 | Boracay Island, Aklan, Philippines<br/>"
-        "THE BEACH CAPITAL OF THE PHILIPPINES"
-    )
+        "THE BEACH CAPITAL OF THE PHILIPPINES")
     
     header_data = [
         [Paragraph("3RD INTERNATIONAL AGRI-LIFE &amp; BIORESOURCE SCIENCES SYMPOSIUM", event_title_style)],
@@ -211,8 +158,6 @@ def generate_abstract_pdf(data):
         Paragraph(data['email_address'], value_style)
     ])
     
-    # REMOVED: Row 9 (City Tour/Boracay Transfer)
-    
     # Create form table
     form_table = Table(form_data, colWidths=[2.5*inch, 4.5*inch])
     form_table.setStyle(TableStyle([
@@ -280,33 +225,9 @@ def generate_abstract_pdf(data):
     ]))
     story.append(keywords_table)
     
-    # ===== APPLICATION INFO =====
-    story.append(Spacer(1, 16))
-    application_text = Paragraph(
-        "<b>Application for oral/poster presentation shall be submitted to the official symposium portal on or before January 10, 2027.</b>",
-        ParagraphStyle(
-            'ApplicationStyle',
-            parent=styles['Normal'],
-            fontSize=9,
-            leading=13,
-            textColor=colors.HexColor('#333333'),
-            alignment=1
-        )
-    )
-    story.append(application_text)
-    story.append(Spacer(1, 6))
-    
     story.append(Paragraph(
         "<i>For additional concerns, please contact us through: internationalsymposium@capsu.edu.ph</i>",
-        ParagraphStyle(
-            'ContactStyle',
-            parent=styles['Normal'],
-            fontSize=8,
-            leading=12,
-            textColor=colors.HexColor('#666666'),
-            alignment=1
-        )
-    ))
+        ParagraphStyle('ContactStyle', parent=styles['Normal'], fontSize=8, leading=12, textColor=colors.HexColor('#666666'), alignment=1)))
     
     doc.build(story)
     return file_path
