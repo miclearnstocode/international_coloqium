@@ -1104,7 +1104,7 @@ function HomeInner() {
                       src={speaker.img}
                       alt={speaker.name}
                       fill
-                      className="object-cover"
+                      className={speaker.name === "Yudai Inabu" ? "object-contain" : "object-cover"}
                       style={speaker.name === "Joval N. Martinez" ? { objectPosition: "center 0%" } : undefined}
                     />
                   ) : (
@@ -1113,7 +1113,10 @@ function HomeInner() {
                 </div>
                 <h3 className="font-bold text-[#0A2540] text-lg mb-1 group-hover:text-[#1b5e20] transition-colors">{speaker.name}</h3>
                 <p className="text-sm font-semibold text-[#1b5e20] mb-1">{speaker.role}</p>
-                <p className="text-xs text-zinc-500 mb-4">{speaker.org}</p>
+                <div className="mb-4 text-xs text-zinc-500">
+                  <p>{speaker.org}</p>
+                  <p>{speaker.country}</p>
+                </div>
                 <div className="bg-white rounded-lg p-4 border border-zinc-100 flex items-center justify-center gap-2 text-sm text-[#0A2540] font-medium group-hover:bg-[#f0f7eb] transition-colors">
                   <FaFileAlt className="text-[#D5A54D]" />
                   View Bionote
