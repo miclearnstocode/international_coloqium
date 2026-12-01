@@ -386,18 +386,18 @@ export default function AdminPages() {
       <main className="min-w-0 flex-1 md:ml-64">
         <AdminHeader />
 
-        <div className="mx-auto grid max-w-[1740px] items-start gap-5 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_minmax(280px,30%)] xl:px-7">
-          <section className="min-w-0" aria-labelledby="pages-title">
+        <div className="mx-auto grid max-w-[1740px] items-start gap-x-5 gap-y-4 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_minmax(280px,30%)] xl:px-7">
+          <header className="min-w-0 xl:col-span-2">
             <nav aria-label="Breadcrumb" className="mb-2.5 flex items-center gap-3 text-sm text-[#52618c]">
               <Link href="/dashboard" aria-label="Dashboard" className="rounded hover:text-blue-700"><FaHome aria-hidden /></Link>
               <span aria-hidden>/</span><span aria-current="page">Pages</span>
             </nav>
-            <header className="mb-5">
-              <h1 id="pages-title" className="text-3xl leading-tight font-bold tracking-tight">Pages</h1>
-              <p className="mt-1.5 text-sm text-[#52618c]">Manage the content of the 3rd International Agri-Life &amp; Bioresource Science Symposium website.</p>
-            </header>
+            <h1 id="pages-title" className="text-3xl leading-tight font-bold tracking-tight">Pages</h1>
+            <p className="mt-1.5 text-sm text-[#52618c]">Manage the content of the 3rd International Agri-Life &amp; Bioresource Science Symposium website.</p>
+          </header>
 
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-2 xl:col-span-2 xl:row-start-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div role="group" aria-label="Filter by page status" className="flex flex-wrap items-center gap-2">
                 {statusFilters.map(({ key, label, color }) => (
                   <button
@@ -413,7 +413,7 @@ export default function AdminPages() {
                   </button>
                 ))}
               </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <label className="relative min-w-32 flex-1 sm:w-49">
                   <FaSearch aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#52618c]" />
                   <input
@@ -440,12 +440,15 @@ export default function AdminPages() {
               </div>
             </div>
 
-            {visibility === "unavailable" && <p role="alert" className="mb-3 text-sm text-rose-800">Page visibility could not be loaded. Refresh to try again.</p>}
+            {visibility === "unavailable" && <p role="alert" className="text-sm text-rose-800">Page visibility could not be loaded. Refresh to try again.</p>}
             {statusFeedback && (
-              <p role={statusFeedback.error ? "alert" : "status"} className={"mb-3 text-sm " + (statusFeedback.error ? "text-rose-800" : "text-emerald-800")}>
+              <p role={statusFeedback.error ? "alert" : "status"} className={"text-sm " + (statusFeedback.error ? "text-rose-800" : "text-emerald-800")}>
                 {statusFeedback.message}
               </p>
             )}
+          </div>
+
+          <section aria-labelledby="pages-title" className="min-w-0 xl:col-start-1 xl:row-start-3">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[685px] text-left">
@@ -554,7 +557,7 @@ export default function AdminPages() {
             </div>
           </section>
 
-          <aside ref={detailsPanel} tabIndex={-1} aria-labelledby="page-details-title" className="min-w-0 scroll-mt-20 rounded-2xl border border-slate-100 bg-white px-4 pb-5 shadow-md shadow-blue-950/5 xl:mt-3">
+          <aside ref={detailsPanel} tabIndex={-1} aria-labelledby="page-details-title" className="min-w-0 scroll-mt-20 rounded-2xl border border-slate-200 bg-white px-4 pb-5 shadow-sm xl:col-start-2 xl:row-start-3">
             <header className="mb-4 grid grid-cols-2 items-stretch border-b border-slate-100 text-center">
               <h2 id="page-details-title" className="border-b-2 border-blue-600 px-2 py-3.5 text-sm font-bold text-blue-700">Page Details</h2>
               <button type="button" onClick={handleOpenEditor} disabled={!editorAvailable || isLoadingContent} className="inline-flex items-center justify-center gap-2 px-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50">
