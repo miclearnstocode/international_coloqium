@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
+import { isPageVisible, usePageVisibility } from "@/app/context/PageVisibility";
 import { useEffect, useState } from "react";
 
 const navItems = [
@@ -17,9 +18,11 @@ const navItems = [
   { label: "Hotel & Mapping", href: "/hotel-mapping" },
   { label: "Contact Us", href: "/contact-us" },
 ];
+const signedOutNavItems = [...navItems, { label: "Login", href: "/login" }];
 
 export default function Header({ showNavigation = true }: { showNavigation?: boolean }) {
   const pathname = usePathname();
+  const { visibility } = usePageVisibility();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -29,7 +32,11 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
   // Show logout in authenticated work areas.
   const isSubmissionPage = pathname === "/submission" || pathname.startsWith("/submission/");
   const isEvaluatorPage = pathname === "/evaluator" || pathname.startsWith("/evaluator/");
-  const showLogout = isLoggedIn && (isSubmissionPage || isEvaluatorPage);
+  const showWorkspaceLogout = isLoggedIn && (isSubmissionPage || isEvaluatorPage);
+  const visibleNavItems = (isLoggedIn ? navItems : signedOutNavItems).filter(
+    ({ href }) => href === "/login" || isPageVisible(href, visibility),
+  );
+  const logoHref = visibleNavItems[0]?.href ?? "/login";
   const HeaderContent = showNavigation ? "nav" : "div";
 
 
@@ -92,7 +99,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
         }}
       >
         {/* ── Logo ── */}
-        <Link href="/" aria-label="Symposium home" className="group shrink-0 mr-8 lg:mr-5">
+        <Link href={logoHref} aria-label="Symposium website" className="group shrink-0 mr-8 lg:mr-5">
           <div
             className="relative rounded-full overflow-hidden bg-white ring-2 ring-[#D5A54D] ring-offset-2 ring-offset-white shadow-md transition-all duration-300 group-hover:scale-105 group-hover:shadow-lg"
             style={{
@@ -115,14 +122,14 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
             {/* ── Desktop navigation ── */}
             <div className="hidden xl:flex items-center gap-2">
               <ul className="flex items-center text-[13px] 2xl:text-sm font-semibold gap-0.5 2xl:gap-1">
-                {navItems.map((item) => {
+                {visibleNavItems.map((item) => {
                   const isActive = pathname === item.href;
                   return (
                     <li key={item.href}>
                       <Link
                         href={item.href}
                         aria-current={isActive ? "page" : undefined}
-                        className={`group relative block whitespace-nowrap rounded-lg px-2.5 py-2 transition-colors duration-200 ${
+                        className={`group relative block whitespace-nowrap rounded-lg px-2 py-2 2xl:px-2.5 transition-colors duration-200 ${
                           isActive
                             ? "text-[#0B2A4A]"
                             : "text-gray-500 hover:text-[#0B2A4A] hover:bg-[#0B2A4A]/5"
@@ -132,7 +139,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                         {/* Gold indicator */}
                         <span
                           aria-hidden
-                          className={`absolute left-2.5 right-2.5 -bottom-0.5 h-0.5 rounded-full bg-[#D5A54D] origin-center transition-transform duration-300 ${
+                          className={`absolute inset-x-2 2xl:inset-x-2.5 -bottom-0.5 h-0.5 rounded-full bg-[#D5A54D] origin-center transition-transform duration-300 ${
                             isActive
                               ? "scale-x-100"
                               : "scale-x-0 group-hover:scale-x-50"
@@ -145,7 +152,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
               </ul>
 
               {/* ── Desktop Logout Button ── */}
-              {showLogout && (
+              {isLoggedIn && (
                 <div className={`flex items-center border-l border-gray-200 ${isEvaluatorPage ? "ml-2 flex-col gap-1 pl-2" : "ml-4 gap-2 pl-4"}`}>
                   {isEvaluatorPage && userName && (
                     <span className="max-w-20 truncate text-xs font-semibold text-[#0B2A4A]" title={userName}>{userName}</span>
@@ -167,10 +174,10 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
 
             {/* ── Mobile / tablet right controls ── */}
             <div className="xl:hidden flex min-w-0 items-center gap-2 ml-auto">
-              {isEvaluatorPage && showLogout && userName && (
+              {isEvaluatorPage && showWorkspaceLogout && userName && (
                 <span className="max-w-24 truncate text-xs font-semibold text-[#0B2A4A] sm:max-w-40" title={userName}>{userName}</span>
               )}
-              {showLogout && (
+              {showWorkspaceLogout && (
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -209,7 +216,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
               </button>
             </div>
           </>
-        ) : isEvaluatorPage ? (showLogout && (
+        ) : isEvaluatorPage ? (showWorkspaceLogout && (
           <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-[#0B2A4A] sm:flex-none">
             <span className="truncate text-sm font-semibold" title={userName ?? undefined}>{userName}</span>
             <button
@@ -221,7 +228,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
             </button>
           </div>
         )
-        ) : showLogout && (
+        ) : showWorkspaceLogout && (
           <button
             type="button"
             onClick={handleLogout}
@@ -242,7 +249,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
         >
           <div className="overflow-hidden">
             <ul className="mx-auto max-w-7xl px-4 pb-4 pt-1 grid gap-1 sm:grid-cols-2">
-              {navItems.map((item) => {
+              {visibleNavItems.map((item) => {
                 const isActive = pathname === item.href;
                 return (
                   <li key={item.href}>
@@ -266,7 +273,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
               })}
 
               {/* Mobile panel Logout row */}
-              {showLogout && (
+              {isLoggedIn && (
                 <li className="sm:col-span-2 pt-3 mt-1 border-t border-gray-100 flex items-center justify-between px-2">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -277,6 +284,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                   <button
                     type="button"
                     onClick={handleLogout}
+                    tabIndex={menuOpen ? 0 : -1}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

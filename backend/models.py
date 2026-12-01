@@ -177,6 +177,12 @@ class PasswordResetCode(db.Model):
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class PageVisibility(db.Model):
+    __tablename__ = 'page_visibility'
+    page_slug = db.Column(db.String(100), primary_key=True)
+    status = db.Column(db.Enum('Published', 'Draft'), nullable=False)
+
+
 class PageContent(db.Model):
     """Stores individual editable fields for each page."""
     __tablename__ = 'page_content'

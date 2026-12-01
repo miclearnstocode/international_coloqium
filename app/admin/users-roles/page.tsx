@@ -1,7 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import {FaHome, FaChevronRight, FaSearch, FaUser, FaUserShield, FaUserTie, FaTrash, FaEdit, FaSave, FaTimes, } from "react-icons/fa";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  FaCalendarAlt, FaCheck, FaChevronLeft, FaChevronRight, FaHome, FaPencilAlt,
+  FaPlus, FaRegEnvelope, FaSave, FaSearch, FaStar, FaTimes, FaTrash,
+  FaUser, FaUsers, FaUserShield,
+} from "react-icons/fa";
 import { Sidebar } from "@/app/admin/admin-components/Sidebar";
 import { AdminHeader } from "@/app/admin/admin-components/AdminHeader";
 import LoadingIndicator from "@/app/components/LoadingIndicator";
@@ -26,6 +31,20 @@ interface Stats {
   user: number;
 }
 
+const roleStyles = {
+  admin: { badge: "bg-violet-100 text-violet-800", avatar: "bg-violet-100 text-violet-700", icon: FaStar, label: "Admin" },
+  staff: { badge: "bg-cyan-100 text-cyan-900", avatar: "bg-cyan-100 text-cyan-800", icon: FaUser, label: "Staff" },
+  evaluator: { badge: "bg-green-100 text-green-800", avatar: "bg-blue-100 text-blue-700", icon: FaUser, label: "Evaluator" },
+  user: { badge: "bg-slate-100 text-slate-700", avatar: "bg-green-100 text-green-800", icon: FaUser, label: "User" },
+};
+
+const roles = [
+  ["all", "All"], ["admin", "Admins"], ["staff", "Staff"],
+  ["evaluator", "Evaluators"], ["user", "Users"],
+] as const;
+const pageSize = 10;
+const paginationButton = "grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:bg-blue-50 disabled:opacity-45";
+
 export default function UsersAndRolesPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [stats, setStats] = useState<Stats>({ total: 0, admin: 0, staff: 0, evaluator: 0, user: 0 });
@@ -33,6 +52,7 @@ export default function UsersAndRolesPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | Role>("all");
+  const [page, setPage] = useState(1);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<Role>("user");
@@ -61,31 +81,38 @@ export default function UsersAndRolesPage() {
   const token = () =>
     typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
-  // ===== Fetch users =====
-  const fetchUsers = async () => {
-    setLoading(true);
-    setError(null);
+  const fetchUsers = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await apiFetch("/api/admin/users", {
-        headers: { Authorization: `Bearer ${token()}` },
-      });
+      const res = await apiFetch("/api/admin/users", { signal });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.detail || "Failed to load users");
       }
       const data = await res.json();
-      setUsers(data.users || []);
-      setStats(data.stats || { total: 0, admin: 0, staff: 0, evaluator: 0, user: 0 });
-    } catch (err: any) {
-      setError(err.message);
+      if (!signal?.aborted) {
+        setUsers(data.users || []);
+        setStats(data.stats || { total: 0, admin: 0, staff: 0, evaluator: 0, user: 0 });
+      }
+    } catch (err) {
+      if (!signal?.aborted) setError(err instanceof Error ? err.message : "Failed to load users");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void fetchUsers(controller.signal);
+    });
+    return () => controller.abort();
+  }, [fetchUsers]);
+
+  const refreshUsers = () => {
+    setLoading(true);
+    setError(null);
+    return fetchUsers();
+  };
 
   const createEvaluator = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -102,7 +129,7 @@ export default function UsersAndRolesPage() {
       if (!res.ok) throw new Error(data.detail || "Could not create evaluator account.");
       setShowEvaluatorForm(false);
       setCreateMessage("Evaluator account created. They can now sign in.");
-      await fetchUsers();
+      await refreshUsers();
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : "Could not create evaluator account.");
     } finally {
@@ -120,6 +147,11 @@ export default function UsersAndRolesPage() {
       return matchesSearch && matchesRole;
     });
   }, [users, searchQuery, roleFilter]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const offset = (currentPage - 1) * pageSize;
+  const visible = filtered.slice(offset, offset + pageSize);
 
   // ===== Handlers =====
   const startEdit = (user: UserRow) => {
@@ -153,10 +185,10 @@ export default function UsersAndRolesPage() {
         prev.map((u) => (u.id === id ? { ...u, ...data.user, is_self: u.is_self } : u))
       );
       // Refresh stats
-      fetchUsers();
+      void refreshUsers();
       setEditingId(null);
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to update user");
     } finally {
       setSavingId(null);
     }
@@ -186,7 +218,7 @@ export default function UsersAndRolesPage() {
       setUsers((items) => items.filter((item) => item.id !== user.id));
       setDeleteMessage(`${user.full_name}’s account was deleted.`);
       deleteDialog.current?.close();
-      await fetchUsers();
+      await refreshUsers();
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Could not delete the account.");
     } finally {
@@ -195,52 +227,34 @@ export default function UsersAndRolesPage() {
     }
   }
 
-  // ===== Role badge =====
-  const RoleBadge = ({ role }: { role: UserRow["role"] }) => {
-    const map = {
-      admin: { cls: "bg-purple-100 text-purple-700", Icon: FaUserShield, label: "Admin" },
-      staff: { cls: "bg-blue-100 text-blue-700", Icon: FaUserTie, label: "Staff" },
-      evaluator: { cls: "bg-green-100 text-green-800", Icon: FaUserTie, label: "Evaluator" },
-      user:  { cls: "bg-gray-100 text-gray-700", Icon: FaUser, label: "User" },
-    } as const;
-    const { cls, Icon, label } = map[role];
-    return (
-      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${cls}`}>
-        <Icon className="text-[10px]" /> {label}
-      </span>
-    );
-  };
-
   return (
-    <div className="flex min-h-screen bg-[#F8F9FA] font-sans text-gray-800">
-      <Sidebar />
+    <div className="flex min-h-screen bg-[#fdfdfe] font-sans text-[#142044]">
+      <div className="hidden md:block"><Sidebar /></div>
 
-      <main className="flex-1 ml-64 flex flex-col">
+      <main className="flex min-w-0 flex-1 flex-col md:ml-64">
         <AdminHeader />
 
-        <div className="p-8">
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
-            <FaHome /> <FaChevronRight className="text-xs" /> <span>Users & Roles</span>
-          </div>
-
-          <div className="flex justify-between items-start mb-6">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-800 mb-1">Users & Roles</h1>
-              <p className="text-sm text-gray-500">
-                Manage registered accounts and their access levels.
-              </p>
-            </div>
-          </div>
+        <div className="mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-7 xl:px-9 xl:py-8">
+          <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-3 text-sm text-[#52618c]">
+            <Link href="/dashboard" aria-label="Dashboard" className="rounded hover:text-blue-700">
+              <FaHome aria-hidden />
+            </Link>
+            <span aria-hidden>/</span>
+            <span aria-current="page">Users &amp; Roles</span>
+          </nav>
+          <header className="mb-4">
+            <h1 className="text-3xl leading-tight font-bold tracking-tight sm:text-4xl">Users &amp; Roles</h1>
+            <p className="mt-1 text-sm text-[#52618c] sm:text-base">Manage system accounts and their access levels.</p>
+          </header>
 
           <button
             type="button"
             onClick={() => { setShowEvaluatorForm(!showEvaluatorForm); setCreateError(""); setCreateMessage(""); }}
             disabled={creatingEvaluator}
             aria-expanded={showEvaluatorForm}
-            className="mb-4 rounded-lg bg-[#0B2A4A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="mb-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
           >
-            {showEvaluatorForm ? "Cancel" : "Create evaluator"}
+            {showEvaluatorForm ? <><FaTimes aria-hidden /> Cancel</> : <><FaPlus aria-hidden /> Create evaluator</>}
           </button>
           {createMessage && <p role="status" className="mb-4 text-sm text-green-800">{createMessage}</p>}
           {showEvaluatorForm && (
@@ -266,31 +280,39 @@ export default function UsersAndRolesPage() {
             </form>
           )}
 
-          {/* Stats row */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-            <StatCard label="Total Users" value={stats.total} color="bg-gray-100 text-gray-700" />
-            <StatCard label="Admins" value={stats.admin} color="bg-purple-100 text-purple-700" />
-            <StatCard label="Staff" value={stats.staff} color="bg-blue-100 text-blue-700" />
-            <StatCard label="Evaluators" value={stats.evaluator} color="bg-green-100 text-green-800" />
-            <StatCard label="Regular Users" value={stats.user} color="bg-gray-100 text-gray-700" />
+          <div aria-label="Account totals" aria-busy={loading} className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            <StatCard label="Total Users" value={stats.total} loading={loading} icon={FaUsers} color="bg-blue-100 text-blue-700" />
+            <StatCard label="Admins" value={stats.admin} loading={loading} icon={FaUserShield} color="bg-violet-100 text-violet-700" />
+            <StatCard label="Staff" value={stats.staff} loading={loading} icon={FaUser} color="bg-cyan-100 text-cyan-800" />
+            <StatCard label="Evaluators" value={stats.evaluator} loading={loading} icon={FaCheck} color="bg-green-100 text-green-700" />
+            <StatCard label="Regular Users" value={stats.user} loading={loading} icon={FaUsers} color="bg-orange-100 text-orange-700" />
           </div>
 
-          {/* Filters */}
-          <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <RoleTab label="All" active={roleFilter === "all"} onClick={() => setRoleFilter("all")} />
-              <RoleTab label="Admins" active={roleFilter === "admin"} onClick={() => setRoleFilter("admin")} />
-              <RoleTab label="Staff" active={roleFilter === "staff"} onClick={() => setRoleFilter("staff")} />
-              <RoleTab label="Evaluator" active={roleFilter === "evaluator"} onClick={() => setRoleFilter("evaluator")} />
-              <RoleTab label="Users" active={roleFilter === "user"} onClick={() => setRoleFilter("user")} />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div role="group" aria-label="Filter by role" className="flex flex-wrap items-center gap-2">
+              {roles.map(([role, label]) => (
+                <button
+                  key={role}
+                  type="button"
+                  aria-pressed={roleFilter === role}
+                  onClick={() => { setRoleFilter(role); setPage(1); }}
+                  className={"rounded-full px-4 py-2 text-sm font-medium transition-colors " + (roleFilter === role
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 text-[#142044] hover:bg-slate-200")}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <div className="relative">
-              <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <div className="relative w-full sm:w-64 xl:w-72">
+              <FaSearch aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#52618c]" />
               <input
+                type="search"
+                aria-label="Search by name or email"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name or email..."
-                className="pl-8 pr-3 py-1.5 border border-gray-300 rounded-md text-sm w-72"
+                onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
+                placeholder="Search by name or email…"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-sm placeholder:text-[#61749d]"
               />
             </div>
           </div>
@@ -298,23 +320,23 @@ export default function UsersAndRolesPage() {
           {deleteMessage && <p role="status" className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{deleteMessage}</p>}
 
           {/* Table */}
-          <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
             {loading ? (
-              <div className="p-12 text-center text-gray-500 text-sm">Loading users…</div>
+              <div role="status" className="p-12 text-center text-sm text-slate-600">Loading users…</div>
             ) : error ? (
-              <div className="p-12 text-center text-red-600 text-sm">{error}</div>
+              <div role="alert" className="p-12 text-center text-sm text-red-700">{error}</div>
             ) : (
-              <table className="w-full text-left border-collapse">
+              <table className="w-full min-w-[750px] border-collapse text-left">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    <th className="px-6 py-4">Name</th>
-                    <th className="px-6 py-4">Email</th>
-                    <th className="px-6 py-4">Role</th>
-                    <th className="px-6 py-4">Created</th>
-                    <th className="px-6 py-4 text-center">Actions</th>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-[#46567e] uppercase tracking-wide">
+                    <th scope="col" className="px-6 py-4">Name</th>
+                    <th scope="col" className="px-6 py-4">Email</th>
+                    <th scope="col" className="px-6 py-4">Role</th>
+                    <th scope="col" className="px-6 py-4">Created</th>
+                    <th scope="col" className="px-6 py-4 text-center">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 text-sm">
+                <tbody className="divide-y divide-slate-100 text-sm">
                   {filtered.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-6 py-8 text-center text-gray-500">
@@ -322,21 +344,25 @@ export default function UsersAndRolesPage() {
                       </td>
                     </tr>
                   ) : (
-                    filtered.map((user) => {
+                    visible.map((user) => {
                       const isEditing = editingId === user.id;
                       return (
-                        <tr key={user.id} className="hover:bg-gray-50">
+                        <tr key={user.id} className="hover:bg-slate-50/70">
                           {/* Name */}
-                          <td className="px-6 py-4">
+                          <td className="px-6 py-3">
                             {isEditing ? (
                               <input
+                                aria-label="Full name"
                                 value={editName}
                                 onChange={(e) => setEditName(e.target.value)}
                                 className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
                               />
                             ) : (
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-gray-900">{user.full_name}</span>
+                              <div className="flex items-center gap-3">
+                                <span aria-hidden className={"grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold uppercase " + roleStyles[user.role].avatar}>
+                                  {user.full_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("") || "?"}
+                                </span>
+                                <span className="font-medium">{user.full_name}</span>
                                 {user.is_self && (
                                   <span className="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-bold">
                                     YOU
@@ -347,12 +373,18 @@ export default function UsersAndRolesPage() {
                           </td>
 
                           {/* Email */}
-                          <td className="px-6 py-4 text-gray-600 font-mono text-xs">{user.email}</td>
+                          <td className="px-6 py-3">
+                            <span className="flex items-center gap-2.5">
+                              <FaRegEnvelope aria-hidden className="shrink-0 text-[#52618c]" />
+                              <span className="wrap-break-word">{user.email}</span>
+                            </span>
+                          </td>
 
                           {/* Role */}
-                          <td className="px-6 py-4">
+                          <td className="px-6 py-3">
                             {isEditing ? (
                               <select
+                                aria-label="Role"
                                 value={editRole}
                                 onChange={(e) => setEditRole(e.target.value as Role)}
                                 disabled={user.is_self}
@@ -369,12 +401,17 @@ export default function UsersAndRolesPage() {
                           </td>
 
                           {/* Created */}
-                          <td className="px-6 py-4 text-gray-500 text-xs">
-                            {user.created_at ?? "—"}
+                          <td className="px-6 py-3">
+                            {user.created_at ? (
+                              <span className="flex items-center gap-2.5 whitespace-nowrap tabular-nums">
+                                <FaCalendarAlt aria-hidden className="shrink-0 text-[#52618c]" />
+                                {user.created_at}
+                              </span>
+                            ) : "—"}
                           </td>
 
                           {/* Actions */}
-                          <td className="px-6 py-4">
+                          <td className="px-6 py-3">
                             <div className="flex items-center justify-center gap-2">
                               {isEditing ? (
                                 <>
@@ -397,11 +434,13 @@ export default function UsersAndRolesPage() {
                               ) : (
                                 <>
                                   <button
+                                    type="button"
                                     onClick={() => startEdit(user)}
-                                    className="p-2 rounded bg-blue-50 text-blue-700 hover:bg-blue-100"
+                                    aria-label={"Edit " + user.full_name}
+                                    className="grid size-9 place-items-center rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100"
                                     title="Edit"
                                   >
-                                    <FaEdit className="text-xs" />
+                                    <FaPencilAlt aria-hidden className="text-xs" />
                                   </button>
                                   <button
                                     type="button"
@@ -409,7 +448,7 @@ export default function UsersAndRolesPage() {
                                     aria-label={`Delete ${user.full_name}`}
                                     onClick={() => requestDelete(user)}
                                     disabled={user.is_self}
-                                    className={`p-2 rounded ${
+                                    className={`grid size-9 place-items-center rounded-xl ${
                                       user.is_self
                                         ? "bg-gray-100 text-gray-300 cursor-not-allowed"
                                         : "bg-red-50 text-red-700 hover:bg-red-100"
@@ -430,13 +469,24 @@ export default function UsersAndRolesPage() {
               </table>
             )}
 
-            {/* Footer */}
-            <div className="border-t border-gray-200 px-6 py-4 flex items-center justify-between bg-white">
-              <span className="text-xs text-gray-500">
-                Showing {filtered.length} of {users.length} users
-              </span>
-            </div>
           </div>
+
+          {!loading && !error && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-[#52618c]">
+              <p aria-live="polite">
+                Showing {visible.length ? (offset + 1) + "–" + (offset + visible.length) : 0} of {filtered.length} users
+              </p>
+              <nav aria-label="User pages" className="flex items-center gap-2">
+                <button type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className={paginationButton}>
+                  <FaChevronLeft aria-hidden className="size-3" />
+                </button>
+                <span aria-label={"Page " + currentPage + " of " + pageCount} aria-current="page" className="grid size-9 place-items-center rounded-xl border border-blue-200 bg-blue-50 font-semibold text-blue-700">{currentPage}</span>
+                <button type="button" aria-label="Next page" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)} className={paginationButton}>
+                  <FaChevronRight aria-hidden className="size-3" />
+                </button>
+              </nav>
+            </div>
+          )}
         </div>
         <dialog
           ref={deleteDialog}
@@ -485,24 +535,31 @@ export default function UsersAndRolesPage() {
   );
 }
 
-// ===== Helper components =====
+function RoleBadge({ role }: { role: Role }) {
+  const { badge, icon: Icon, label } = roleStyles[role];
+  return (
+    <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " + badge}>
+      <Icon aria-hidden /> {label}
+    </span>
+  );
+}
 
-const StatCard = ({ label, value, color }: { label: string; value: number; color: string }) => (
-  <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
-    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">{label}</p>
-    <p className={`inline-block text-2xl font-bold px-2 py-0.5 rounded ${color}`}>{value}</p>
-  </div>
-);
-
-const RoleTab = ({
-  label, active, onClick,
-}: { label: string; active: boolean; onClick: () => void }) => (
-  <button
-    onClick={onClick}
-    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-      active ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-    }`}
-  >
-    {label}
-  </button>
-);
+function StatCard({ label, value, loading, color, icon: Icon }: {
+  label: string;
+  value: number;
+  loading: boolean;
+  color: string;
+  icon: typeof FaUser;
+}) {
+  return (
+    <div className="flex min-h-20 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-sm 2xl:gap-4 2xl:px-4">
+      <span className={"grid size-10 shrink-0 place-items-center rounded-full sm:size-11 2xl:size-12 " + color}>
+        <Icon aria-hidden className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm leading-tight text-[#46567e]">{label}</p>
+        <p className="mt-1.5 text-2xl leading-none font-bold tabular-nums">{loading ? "—" : value.toLocaleString()}</p>
+      </div>
+    </div>
+  );
+}

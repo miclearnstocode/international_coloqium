@@ -1,7 +1,8 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 import traceback
-from models import db, PageContent, PageContentItem, ContentAuditLog
+from sqlalchemy.exc import IntegrityError
+from models import db, PageContent, PageContentItem, ContentAuditLog, PageVisibility
 from utils.decorators import super_admin_required
 
 content_bp = Blueprint('content', __name__)
@@ -9,6 +10,65 @@ content_bp = Blueprint('content', __name__)
 
 HOTEL_MAPPING = 'hotel-mapping'
 HOTEL_LISTS = {'venues_items', 'travel_items'}
+
+
+MANAGED_PAGES = {
+    'home', 'about', 'program', 'scientific-tracks', 'abstract-submission',
+    'registration', 'presentation-guidelines', 'partner-institutions',
+    'hotel-mapping', 'contact-us', 'news-events',
+}
+
+
+@content_bp.get('/api/pages/visibility')
+def list_page_visibility():
+    response = jsonify({
+        'statuses': {entry.page_slug: entry.status for entry in PageVisibility.query.all()},
+    })
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@content_bp.get('/api/admin/pages/visibility/preview')
+@super_admin_required
+def verify_page_preview():
+    return '', 204, {'Cache-Control': 'no-store'}
+
+
+@content_bp.put('/api/admin/pages/<page_slug>/visibility')
+@super_admin_required
+def set_page_visibility(page_slug):
+    if page_slug not in MANAGED_PAGES:
+        return jsonify({'detail': 'Page not found.'}), 404
+
+    data = request.get_json(silent=True)
+    status = data.get('status') if isinstance(data, dict) else None
+    if status not in ('Published', 'Draft'):
+        return jsonify({'detail': 'Choose Published or Draft.'}), 400
+
+    db.session.merge(PageVisibility(page_slug=page_slug, status=status))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Two admins may set the initial visibility at the same time.
+        db.session.rollback()
+        row = db.session.get(PageVisibility, page_slug, with_for_update=True)
+        if row is None:
+            raise
+        row.status = status
+        db.session.commit()
+
+    return jsonify({'status': status}), 200, {'Cache-Control': 'no-store'}
+
+
+def draft_content_response(page_slug):
+    if not request.headers.get('Authorization'):
+        return jsonify({'detail': 'Page not found.'}), 404, {'Cache-Control': 'no-store'}
+    return get_admin_page_content(page_slug)
+
+
+@super_admin_required
+def get_admin_page_content(page_slug):
+    return read_page_content(page_slug)
 
 
 def validate_venues(items):
@@ -53,6 +113,13 @@ def get_page_content(page_slug):
     """Public endpoint: fetch all content for a page."""
     if request.method == 'OPTIONS':
         return jsonify({})
+    visibility = db.session.get(PageVisibility, page_slug)
+    if visibility and visibility.status == 'Draft':
+        return draft_content_response(page_slug)
+    return read_page_content(page_slug)
+
+
+def read_page_content(page_slug):
     try:
         blocks = PageContent.query.filter_by(page_slug=page_slug).all()
         query = PageContentItem.query.filter_by(page_slug=page_slug)

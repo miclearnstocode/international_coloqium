@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FaCalendarAlt, FaFileAlt, FaRegClock, FaUsers } from "react-icons/fa";
+import { FiBarChart2, FiCalendar, FiEye, FiFileText, FiRefreshCw, FiUsers } from "react-icons/fi";
 import { AdminHeader } from "@/app/admin/admin-components/AdminHeader";
 import { Sidebar } from "@/app/admin/admin-components/Sidebar";
 import { apiFetch } from "@/app/lib/api";
@@ -71,33 +71,44 @@ export default function DashboardPage() {
   const total = counts ? counts.pending + counts.accepted + counts.rejected : 0;
   const loading = reviews === null || users === null || events === null;
   const metrics = [
-    { label: "Abstract submissions", value: reviews === "unavailable" ? reviews : counts ? total : null, icon: FaFileAlt, tone: "bg-sky-50 text-[#1B3B68]" },
-    { label: "Awaiting review", value: reviews === "unavailable" ? reviews : counts?.pending ?? null, icon: FaRegClock, tone: "bg-amber-50 text-amber-800" },
-    { label: "User accounts", value: users, icon: FaUsers, tone: "bg-green-50 text-green-800" },
-    { label: "News & events", value: events, icon: FaCalendarAlt, tone: "bg-slate-100 text-slate-700" },
+    { label: "Abstract Submissions", value: reviews === "unavailable" ? reviews : counts ? total : null, icon: FiFileText, tone: "bg-blue-100 text-blue-700" },
+    { label: "Awaiting Review", value: reviews === "unavailable" ? reviews : counts?.pending ?? null, icon: FiEye, tone: "bg-orange-100 text-orange-700" },
+    { label: "User Accounts", value: users, icon: FiUsers, tone: "bg-emerald-100 text-emerald-700" },
+    { label: "News & events", value: events, icon: FiCalendar, tone: "bg-purple-100 text-purple-700" },
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#0B2A4A]">
+    <div className="min-h-screen bg-[#fdfdfe] text-[#102044]">
       <div className="hidden lg:block"><Sidebar /></div>
       <main className="min-w-0 lg:ml-64">
         <AdminHeader />
-        <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-linear-to-r from-[#0B2A4A] to-[#1B3B68] px-6 py-7 text-white shadow-sm sm:px-8">
-            <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">Dashboard</h1>
-              <p className="mt-2 text-sm text-slate-200">Monitor symposium submissions, accounts, and events.</p>
+        <div className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 sm:px-6 xl:space-y-6 xl:px-8 xl:py-8">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4 sm:gap-5">
+              <span className="grid size-14 shrink-0 place-items-center rounded-[1.4rem] bg-blue-50 text-blue-700 ring-1 ring-blue-100/60 sm:size-18">
+                <FiBarChart2 aria-hidden className="size-7 sm:size-8" />
+              </span>
+              <div>
+                <h1 className="text-3xl leading-tight font-bold tracking-tight sm:text-4xl">Dashboard</h1>
+                <p className="mt-1 text-sm text-[#52658e] sm:text-base">Monitor symposium submissions, accounts, and events.</p>
+              </div>
             </div>
-            <button type="button" disabled={loading} onClick={() => {
-              setReviews(null);
-              setUsers(null);
-              setEvents(null);
-              setDenied(false);
-              setRefresh((value) => value + 1);
-            }} className="rounded-lg border border-white/40 px-4 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-60">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setReviews(null);
+                setUsers(null);
+                setEvents(null);
+                setDenied(false);
+                setRefresh((value) => value + 1);
+              }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-[#263e69] hover:bg-blue-50 disabled:opacity-60"
+            >
+              <FiRefreshCw aria-hidden className="size-5 text-blue-700" />
               {loading ? "Loading…" : "Refresh data"}
             </button>
-          </div>
+          </header>
 
           {denied ? (
             <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
@@ -107,12 +118,16 @@ export default function DashboardPage() {
             <>
               <dl aria-label="Symposium totals" aria-busy={loading} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {metrics.map(({ label, value, icon: Icon, tone }) => (
-                  <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <span className={`mb-4 grid size-10 place-items-center rounded-xl ${tone}`}><Icon aria-hidden="true" /></span>
-                    <dt className="text-sm font-medium text-slate-600">{label}</dt>
-                    <dd className="mt-1 font-bold tabular-nums">
-                      {typeof value === "number" ? <span className="text-3xl">{value.toLocaleString()}</span> : value === null ? "…" : "Unavailable"}
-                    </dd>
+                  <div key={label} className="flex min-h-25 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm 2xl:gap-4">
+                    <span className={"grid size-12 shrink-0 place-items-center rounded-full 2xl:size-15 " + tone}>
+                      <Icon aria-hidden className="size-6 2xl:size-7" />
+                    </span>
+                    <div className="min-w-0">
+                      <dt className="text-sm font-medium text-[#52658e]">{label}</dt>
+                      <dd className="mt-1 leading-none font-bold tabular-nums">
+                        {typeof value === "number" ? <span className="text-3xl 2xl:text-4xl">{value.toLocaleString()}</span> : value === null ? "…" : "Unavailable"}
+                      </dd>
+                    </div>
                   </div>
                 ))}
               </dl>
