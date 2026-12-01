@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
+import { FiLogIn } from "react-icons/fi";
 import { isPageVisible, usePageVisibility } from "@/app/context/PageVisibility";
 import { useEffect, useState } from "react";
 
@@ -18,7 +19,7 @@ const navItems = [
   { label: "Hotel & Mapping", href: "/hotel-mapping" },
   { label: "Contact Us", href: "/contact-us" },
 ];
-const signedOutNavItems = [...navItems, { label: "Login", href: "/login" }];
+const loginButtonClass = "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B2A4A] font-semibold text-white shadow-sm transition-colors hover:bg-[#163F59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B2A4A]";
 
 export default function Header({ showNavigation = true }: { showNavigation?: boolean }) {
   const pathname = usePathname();
@@ -33,9 +34,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
   const isSubmissionPage = pathname === "/submission" || pathname.startsWith("/submission/");
   const isEvaluatorPage = pathname === "/evaluator" || pathname.startsWith("/evaluator/");
   const showWorkspaceLogout = isLoggedIn && (isSubmissionPage || isEvaluatorPage);
-  const visibleNavItems = (isLoggedIn ? navItems : signedOutNavItems).filter(
-    ({ href }) => href === "/login" || isPageVisible(href, visibility),
-  );
+  const visibleNavItems = navItems.filter(({ href }) => isPageVisible(href, visibility));
   const logoHref = visibleNavItems[0]?.href ?? "/login";
   const HeaderContent = showNavigation ? "nav" : "div";
 
@@ -151,8 +150,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                 })}
               </ul>
 
-              {/* ── Desktop Logout Button ── */}
-              {isLoggedIn && (
+              {isLoggedIn ? (
                 <div className={`flex items-center border-l border-gray-200 ${isEvaluatorPage ? "ml-2 flex-col gap-1 pl-2" : "ml-4 gap-2 pl-4"}`}>
                   {isEvaluatorPage && userName && (
                     <span className="max-w-20 truncate text-xs font-semibold text-[#0B2A4A]" title={userName}>{userName}</span>
@@ -169,6 +167,11 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                     <span>Logout</span>
                   </button>
                 </div>
+              ) : (
+                <Link href="/login" className={loginButtonClass + " ml-1 px-3 py-2 text-xs"}>
+                  <FiLogIn aria-hidden className="size-3.5" />
+                  Login
+                </Link>
               )}
             </div>
 
@@ -272,8 +275,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                 );
               })}
 
-              {/* Mobile panel Logout row */}
-              {isLoggedIn && (
+              {isLoggedIn ? (
                 <li className="sm:col-span-2 pt-3 mt-1 border-t border-gray-100 flex items-center justify-between px-2">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -292,6 +294,18 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                     </svg>
                     <span>Logout</span>
                   </button>
+                </li>
+              ) : (
+                <li className="mt-1 border-t border-gray-100 px-2 pt-3 sm:col-span-2">
+                  <Link
+                    href="/login"
+                    tabIndex={menuOpen ? 0 : -1}
+                    onClick={() => setMenuOpen(false)}
+                    className={loginButtonClass + " min-h-10 px-4 text-sm"}
+                  >
+                    <FiLogIn aria-hidden className="size-4" />
+                    Login
+                  </Link>
                 </li>
               )}
             </ul>
