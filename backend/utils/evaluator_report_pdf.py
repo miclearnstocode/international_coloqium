@@ -146,7 +146,7 @@ def generate_evaluator_report_pdf(submissions, status, track, specific_track):
         sub_track_name = _display_group_value(group_submissions[0].specific_track, "Unassigned sub-track")
         group_row = len(rows)
         group_label = (
-            f"Track: {track_name}"
+            f"{track_name}"
             f"    Sub-track: {sub_track_name}"
             f"    ({len(group_submissions)} submission"
             f"{'' if len(group_submissions) == 1 else 's'})"
