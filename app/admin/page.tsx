@@ -462,7 +462,14 @@ export default function AdminPages() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
                     {visiblePages.map((page) => (
-                      <tr key={page.slug} className={selectedPage.slug === page.slug ? "bg-blue-50/55" : "hover:bg-slate-50"}>
+                      <tr
+                        key={page.slug}
+                        onClick={(event) => {
+                          if (event.target instanceof Element && event.target.closest("button, input, [popover]")) return;
+                          selectPage(page.slug);
+                        }}
+                        className={"cursor-pointer " + (selectedPage.slug === page.slug ? "bg-blue-50/55" : "hover:bg-slate-50")}
+                      >
                         <td className="px-3 py-2.5">
                           <input
                             type="radio"

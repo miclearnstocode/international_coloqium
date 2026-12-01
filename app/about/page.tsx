@@ -689,27 +689,6 @@ export default function AboutPage() {
                   </div>
                 </div>
               </div>
-
-              {/* 3. Date and Location Card */}
-              <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm relative">
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center gap-3">
-                    <FaCalendarAlt className="text-[#76B947] text-lg shrink-0" />
-                    <span className="font-bold text-[#0A2540]">March 11–13, 2027</span>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <FaMapMarkerAlt className="text-[#76B947] text-lg shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-bold text-[#0A2540] block leading-tight">Manoc-Manoc, Boracay Island, Malay, Aklan, Philippines</span>
-                      <span className="text-sm text-[#D5A54D] font-medium mt-1 inline-block">The Beach Capital of the Philippines</span>
-                    </div>
-                  </div>
-                </div>
-                {/* Floating Icon - Bottom Right */}
-                <div className="absolute bottom-4 right-4 bg-[#76B947] text-white p-3 rounded-xl shadow-md">
-                  <FaUsers className="text-2xl" />
-                </div>
-              </div>
             </div>
           </div>
         </div>
