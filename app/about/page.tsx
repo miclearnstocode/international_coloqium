@@ -578,7 +578,7 @@ export default function AboutPage() {
                     <FaPrint className="text-[#76B947]" /> <span className="font-semibold text-[#0A2540]">ISSN (Print):</span> 0116-2935
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <FaLink className="text-[#76B947]" /> <a href="https://annalstropres.com" target="_blank" rel="noreferrer" className="text-[#0A5C0A] underline decoration-[#0A5C0A]/30 underline-offset-2 font-semibold hover:text-[#76B947]">annalstropres.com</a>
+                    <FaLink className="text-[#76B947]" /> <a href="https://atr.vsu.edu.ph/index.php/ATR" target="_blank" rel="noreferrer" className="text-[#0A5C0A] underline decoration-[#0A5C0A]/30 underline-offset-2 font-semibold hover:text-[#76B947]">atr.vsu.edu.ph</a>
                   </div>
                 </div>
 
