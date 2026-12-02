@@ -6,7 +6,7 @@ import { FiBarChart2, FiCalendar, FiEye, FiFileText, FiRefreshCw, FiUsers } from
 import { AdminHeader } from "@/app/admin/admin-components/AdminHeader";
 import { Sidebar } from "@/app/admin/admin-components/Sidebar";
 import { apiFetch } from "@/app/lib/api";
-import { ReviewCharts, type ReviewData, type ReviewStatus } from "./ReviewCharts";
+import { ReviewCharts, type ReviewData } from "./ReviewCharts";
 
 type Result<T> = T | "unavailable" | null;
 
@@ -43,19 +43,7 @@ export default function DashboardPage() {
       }
     }
 
-    void load("/api/admin/abstract-decisions", async (response) => {
-      const { decisions }: { decisions: { status: ReviewStatus; created_at?: string | null }[] } = await response.json();
-      const counts = { pending: 0, accepted: 0, rejected: 0 };
-      const months: Record<string, number> = {};
-      for (const { status, created_at } of decisions) {
-        counts[status]++;
-        const month = created_at?.slice(0, 7);
-        if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-          months[month] = (months[month] ?? 0) + 1;
-        }
-      }
-      return { counts, months };
-    }, setReviews);
+    void load<ReviewData>("/api/admin/abstract-summary", (response) => response.json(), setReviews);
     void load("/api/admin/users", async (response) => {
       const { stats }: { stats: { total: number } } = await response.json();
       return stats.total;

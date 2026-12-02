@@ -109,11 +109,17 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
     offset += length;
     return segment;
   });
-  const tracks = new Map<string, number>();
-  for (const { selected_track } of submissions) {
-    const track = selected_track?.trim() || "Unassigned track";
-    tracks.set(track, (tracks.get(track) ?? 0) + 1);
+  const countsByTrack = new Map<number | null, [string, number]>();
+  for (const { track_id, track_name } of submissions) {
+    const id = track_id ?? null;
+    const track = countsByTrack.get(id);
+    if (track) {
+      track[1] += 1;
+    } else {
+      countsByTrack.set(id, [track_name ?? (id === null ? "Unassigned track" : `Track ID ${id}`), 1]);
+    }
   }
+  const tracks = [...countsByTrack.values()];
   const bars = [...tracks].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const orderedTracks = [...tracks].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
   const maxTrackCount = bars[0]?.[1] ?? 1;

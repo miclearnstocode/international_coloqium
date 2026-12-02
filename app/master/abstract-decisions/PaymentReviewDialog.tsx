@@ -90,7 +90,7 @@ export default function PaymentReviewDialog({
     setError("");
     setReasonError("");
     try {
-      const response = await apiFetch(`/api/admin/abstracts/${submissionId}/payment-review`, {
+      const response = await apiFetch(`/api/master/abstracts/${submissionId}/payment-review`, {
         method: "POST",
         body: JSON.stringify({ status, reason: !review && status === "rejected" ? trimmedReason : undefined }),
       });

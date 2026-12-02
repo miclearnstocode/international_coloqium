@@ -11,6 +11,8 @@ export interface Submission {
   co_author: string | null;
   university_agency: string;
   selected_track: string;
+  track_id: number | null;
+  track_name: string | null;
   specific_track: string;
   presentation_type: string | null;
   abstract_drive_view_url: string | null;

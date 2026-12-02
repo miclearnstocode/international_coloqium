@@ -14,7 +14,7 @@ from google_drive import download_drive_file, sanitize_folder_name, trash_file_f
 from models import AbstractPaymentProof, AbstractSubmission, User, db
 
 from utils.acceptance_email import send_decision_email
-from utils.decorators import super_admin_required
+from utils.decorators import master_required
 
 payment_proofs_bp = Blueprint('payment_proofs', __name__)
 MAX_PROOF_SIZE = 60 * 1024 * 1024
@@ -121,7 +121,7 @@ def upload_payment_proof(submission_id):
 def download_payment_proof(submission_id):
     user = db.session.get(User, int(get_jwt_identity()))
     submission = db.session.get(AbstractSubmission, submission_id)
-    if not user or not submission or (submission.sender_id != user.id and user.role not in ('master', 'admin')):
+    if not user or not submission or (submission.sender_id != user.id and user.role != 'master'):
         return jsonify({'detail': 'Proof of payment not found.'}), 404
 
     proof = db.session.get(AbstractPaymentProof, submission_id)
@@ -134,7 +134,7 @@ def download_payment_proof(submission_id):
         return response
 
     directory = Path(current_app.config['PAYMENT_PROOF_DIR'])
-    preview = request.args.get('preview') == '1' and (user.role == 'admin' or submission.sender_id == user.id)
+    preview = request.args.get('preview') == '1' and (user.role == 'master' or submission.sender_id == user.id)
     if proof.drive_file_id:
         stream = TemporaryFile()
         try:
@@ -182,8 +182,8 @@ def send_payment_review_email(submission, subject, body):
         send_decision_email(submission, subject, body)
 
 
-@payment_proofs_bp.post('/api/admin/abstracts/<int:submission_id>/payment-review')
-@super_admin_required
+@payment_proofs_bp.post('/api/master/abstracts/<int:submission_id>/payment-review')
+@master_required
 def save_payment_review(submission_id):
     data = request.get_json(silent=True)
     status = data.get('status') if isinstance(data, dict) else None

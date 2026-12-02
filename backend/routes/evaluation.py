@@ -4,7 +4,7 @@ import smtplib
 from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.orm import load_only
-from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, EvaluatorAssignment, User, db
+from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, EvaluatorAssignment, Track, User, db
 from utils.acceptance_email import send_acceptance_email, send_rejection_email
 from utils.decorators import evaluator_required, master_required, super_admin_required
 from utils.evaluator_report_pdf import generate_evaluator_report_pdf
@@ -42,14 +42,18 @@ def list_master_submissions():
     rows = decision_query().add_entity(AbstractEvaluatorDecision).add_columns(User.full_name).outerjoin(
         AbstractEvaluatorDecision, AbstractEvaluatorDecision.submission_id == AbstractSubmission.id,
     ).outerjoin(User, User.id == AbstractEvaluatorDecision.evaluator_id).all()
-    return submission_list_response(rows)
+    tracks = dict(db.session.query(Track.track_id, Track.track_name).order_by(Track.track_no).all())
+    return submission_list_response(rows, tracks=tracks)
 
 
-def submission_list_response(rows):
+def submission_list_response(rows, *, tracks=None):
+    track_names = tracks if tracks is not None else dict(db.session.query(Track.track_id, Track.track_name).all()) if rows else {}
     submissions = []
     for submission, acceptance, rejection, *attribution in rows:
         row = submission.to_dict()
         entry = {field: row[field] for field in REVIEW_FIELDS}
+        entry['track_id'] = submission.track_id
+        entry['track_name'] = track_names.get(submission.track_id)
         if attribution:
             decision, evaluator_name = attribution
             if decision and decision.status == submission.status:
@@ -60,7 +64,10 @@ def submission_list_response(rows):
             entry['rejection_email'] = 'sent' if rejection.sent_at else 'pending'
             entry['rejection_reason'] = rejection.reason
         submissions.append(entry)
-    response = jsonify({'submissions': submissions})
+    payload = {'submissions': submissions}
+    if tracks is not None:
+        payload['tracks'] = [{'track_id': track_id, 'track_name': name} for track_id, name in tracks.items()]
+    response = jsonify(payload)
     response.headers['Cache-Control'] = 'no-store'
     return response
 
@@ -128,8 +135,26 @@ def decision_query():
     ).order_by(AbstractSubmission.created_at.desc(), AbstractSubmission.id.desc())
 
 
-@evaluation_bp.get('/api/admin/abstract-decisions')
+@evaluation_bp.get('/api/admin/abstract-summary')
 @super_admin_required
+def abstract_summary():
+    counts = {'pending': 0, 'accepted': 0, 'rejected': 0}
+    months = {}
+    rows = db.session.query(AbstractSubmission.status, AbstractSubmission.created_at).filter(
+        AbstractSubmission.status.in_(tuple(counts)),
+    )
+    for status, created_at in rows:
+        counts[status] += 1
+        if isinstance(created_at, datetime):
+            month = created_at.strftime('%Y-%m')
+            months[month] = months.get(month, 0) + 1
+    response = jsonify({'counts': counts, 'months': months})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@evaluation_bp.get('/api/master/abstract-decisions')
+@master_required
 def list_decisions():
     rows = (
         decision_query()

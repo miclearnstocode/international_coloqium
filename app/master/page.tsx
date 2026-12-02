@@ -1,8 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { FaCheckCircle, FaHourglassHalf, FaList, FaTimesCircle } from "react-icons/fa";
-import { useMasterSubmissions, type Submission } from "./useEvaluatorSubmissions";
+import { FaArrowRight, FaChartBar, FaChartLine, FaChartPie, FaCheckCircle, FaHourglassHalf, FaPaperPlane, FaTimesCircle } from "react-icons/fa";
+import { useMasterSubmissions, type ScientificTrack, type Submission } from "./useEvaluatorSubmissions";
+
+const overviewLink = "inline-flex shrink-0 items-center gap-2 rounded-full border border-[#0A2540]/8 bg-white px-3 py-1.5 text-xs font-semibold shadow-sm hover:bg-[#F2F9FF] focus-visible:outline-2";
+const overviewPanel = "min-w-0 rounded-2xl border border-[#0A2540]/8 bg-white p-4 shadow-sm shadow-[#0A2540]/5 sm:p-5";
 
 function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
   const plotRegion = useRef<HTMLDivElement>(null);
@@ -17,7 +21,7 @@ function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
     observer.observe(region);
     return () => observer.disconnect();
   }, [hasTracks]);
-  const bottom = 122;
+  const bottom = 154;
   const top = 25;
   const step = Math.max(1, Math.ceil(Math.max(0, ...tracks.map(([, count]) => count)) / 3));
   const ticks = [0, step, step * 2, step * 3];
@@ -29,15 +33,22 @@ function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
     y: y(count),
   }));
 
+  const line = points.map(({ x, y: position }) => `${x},${position}`).join(" ");
+
   return (
-    <div className="min-w-0 rounded-xl border border-zinc-100 bg-white p-5 shadow-sm">
-      <h3 className="border-b border-zinc-100 pb-3 text-base font-bold">Submission distribution by track</h3>
+    <div className={overviewPanel}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-3 text-lg font-bold">
+          <FaChartLine aria-hidden className="text-[#0A2540]" /> Submission distribution by track
+        </h3>
+        <Link href="/master/submissions" className={overviewLink}>View submissions <FaArrowRight aria-hidden /></Link>
+      </div>
       {!hasTracks ? (
         <p className="mt-4 text-sm text-zinc-600">No submissions yet.</p>
       ) : (
         <div ref={plotRegion} className="mt-3 overflow-x-auto" role="region" aria-label="Scientific track distribution chart" tabIndex={0}>
           <svg
-            viewBox={`0 0 ${width} 155`}
+            viewBox={`0 0 ${width} 186`}
             className="block w-full"
             style={{ minWidth: width }}
             role="img"
@@ -45,26 +56,22 @@ function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
           >
             {ticks.map((tick) => (
               <g key={tick}>
-                <line x1="44" y1={y(tick)} x2={width - 8} y2={y(tick)} stroke="#E4E4E7" />
+                <line x1="44" y1={y(tick)} x2={width - 8} y2={y(tick)} stroke="#DCE8F2" />
                 <text x="38" y={y(tick)} dy="0.35em" textAnchor="end" className="fill-zinc-600 text-[11px]">{tick}</text>
               </g>
             ))}
             {points.length > 1 && (
-              <polyline
-                points={points.map(({ x, y: position }) => `${x},${position}`).join(" ")}
-                fill="none"
-                stroke="#0B2A4A"
-                strokeWidth="2.5"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
+              <>
+                <polygon points={`${points[0].x},${bottom} ${line} ${points[points.length - 1].x},${bottom}`} fill="#F2F9FF" />
+                <polyline points={line} fill="none" stroke="#427899" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              </>
             )}
             {points.map(({ track, count, x, y: position }) => (
               <g key={track}>
                 <title>{`${track}: ${count}`}</title>
-                <circle cx={x} cy={position} r="4" fill="#28650C" stroke="white" strokeWidth="1.5" />
-                <text x={x} y={position - 9} textAnchor="middle" className="fill-[#0B2A4A] text-[11px] font-bold">{count}</text>
-                <text x={x} y="145" textAnchor="middle" className="fill-zinc-600 text-[11px]">
+                <circle cx={x} cy={position} r="5" fill="#427899" stroke="white" strokeWidth="1.5" />
+                <text x={x} y={position - 9} textAnchor="middle" className="fill-[#0B2A4A] text-[11px] font-bold">{count || "-"}</text>
+                <text x={x} y="177" textAnchor="middle" className="fill-zinc-600 text-[11px]">
                   {track.match(/^Track\s+\d+/i)?.[0] ?? (track.length > 14 ? track.slice(0, 13) + "…" : track)}
                 </text>
               </g>
@@ -76,22 +83,22 @@ function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
   );
 }
 
-function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
+function MasterOverview({ submissions, scientificTracks }: { submissions: Submission[]; scientificTracks: ScientificTrack[] }) {
   const total = submissions.length;
   const pending = submissions.filter(({ status }) => status === "pending").length;
   const accepted = submissions.filter(({ status }) => status === "accepted").length;
   const rejected = submissions.filter(({ status }) => status === "rejected").length;
   const other = total - pending - accepted - rejected;
   const metrics = [
-    { label: "Total submissions", value: total, accent: "text-[#0A2540]", Icon: FaList },
-    { label: "Pending", value: pending, accent: "text-yellow-700", Icon: FaHourglassHalf },
-    { label: "Accepted", value: accepted, accent: "text-green-700", Icon: FaCheckCircle },
-    { label: "Rejected", value: rejected, accent: "text-red-700", Icon: FaTimesCircle },
+    { label: "Total Submissions", value: total, tint: "to-[#F2F9FF]/65", accent: "bg-[#4FC3F7]", iconStyle: "bg-[#F2F9FF] text-[#0A2540]", Icon: FaPaperPlane },
+    { label: "Pending", value: pending, tint: "to-[#FFF3D9]/30", accent: "bg-[#D5A54D]", iconStyle: "bg-[#FFF3D9]/70 text-[#805400]", Icon: FaHourglassHalf },
+    { label: "Accepted", value: accepted, tint: "to-[#E9F5E1]/40", accent: "bg-[#76B947]", iconStyle: "bg-[#E9F5E1]/70 text-[#28650C]", Icon: FaCheckCircle },
+    { label: "Rejected", value: rejected, tint: "to-rose-50/65", accent: "bg-[#A73747]", iconStyle: "bg-rose-50 text-rose-800", Icon: FaTimesCircle },
   ];
   const statuses = [
-    { label: "Pending", count: pending, color: "#D5A54D" },
-    { label: "Accepted", count: accepted, color: "#449821" },
-    { label: "Rejected", count: rejected, color: "#A73747" },
+    { label: "Pending", count: pending, color: "#E1B96E" },
+    { label: "Accepted", count: accepted, color: "#72AF55" },
+    { label: "Rejected", count: rejected, color: "#CF7885" },
     ...(other ? [{ label: "Other", count: other, color: "#64748B" }] : []),
   ];
   const radius = 54;
@@ -107,37 +114,59 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
     offset += length;
     return segment;
   });
-  const tracks = new Map<string, number>();
-  for (const { selected_track } of submissions) {
-    const track = selected_track?.trim() || "Unassigned track";
-    tracks.set(track, (tracks.get(track) ?? 0) + 1);
+  const countsByTrack = new Map<number | null, [string, number]>(
+    scientificTracks.map(({ track_id, track_name }) => [track_id, [track_name, 0]]),
+  );
+  for (const { track_id, track_name } of submissions) {
+    const id = track_id ?? null;
+    const track = countsByTrack.get(id);
+    if (track) {
+      track[1] += 1;
+    } else {
+      countsByTrack.set(id, [track_name ?? (id === null ? "Unassigned track" : `Track ID ${id}`), 1]);
+    }
   }
+  const tracks = [...countsByTrack.values()];
   const bars = [...tracks].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const orderedTracks = [...tracks].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-  const maxTrackCount = bars[0]?.[1] ?? 1;
+  const maxTrackCount = Math.max(1, bars[0]?.[1] ?? 0);
 
   return (
     <section id="overview" aria-labelledby="overview-heading" className="space-y-4">
-      <h2 id="overview-heading" className="text-xl font-bold">Overview</h2>
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {metrics.map(({ label, value, accent, Icon }) => (
-          <div key={label} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-100 bg-white p-4 shadow-sm">
-            <div>
-              <dt className="text-sm text-zinc-500">{label}</dt>
-              <dd className={`text-2xl font-bold tabular-nums ${accent}`}>{value}</dd>
+      <h2 id="overview-heading" className="border-l-4 border-[#4FC3F7]/65 pl-3 text-2xl font-bold tracking-tight">Overview</h2>
+      <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+        {metrics.map(({ label, value, tint, accent, iconStyle, Icon }) => (
+          <div key={label}
+            className={`@container relative isolate min-w-0 overflow-hidden rounded-2xl border border-[#0A2540]/7 bg-linear-to-br from-white via-white shadow-sm shadow-[#0A2540]/6 ${tint}`}>
+            <div className="flex min-h-26 items-center gap-3 px-4 py-4 @min-[300px]:gap-5 @min-[300px]:px-6">
+              <span className={`grid size-12 shrink-0 place-items-center rounded-full text-2xl @min-[260px]:size-16 @min-[260px]:text-3xl ${iconStyle}`}>
+                <Icon aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <dt className="text-sm leading-tight font-medium @min-[300px]:text-base">{label}</dt>
+                <dd className="mt-1.5 text-3xl leading-none font-bold tabular-nums @min-[300px]:text-4xl">{value}</dd>
+              </div>
+              <span aria-hidden className="hidden h-12 shrink-0 self-end items-end gap-1 opacity-18 @min-[280px]:flex">
+                <span className={`h-2.5 w-2.5 rounded-xs @min-[330px]:w-3.5 ${accent}`} />
+                <span className={`h-5 w-2.5 rounded-xs @min-[330px]:w-3.5 ${accent}`} />
+                <span className={`h-8 w-2.5 rounded-xs @min-[330px]:w-3.5 ${accent}`} />
+                <span className={`h-11 w-2.5 rounded-xs @min-[330px]:w-3.5 ${accent}`} />
+              </span>
             </div>
-            <span className={`shrink-0 text-2xl sm:text-3xl ${accent}`}>
-              <Icon aria-hidden="true" />
-            </span>
+            <span aria-hidden className={`absolute inset-x-0 bottom-0 h-0.5 opacity-70 mask-r-from-15% mask-r-to-100% ${accent}`} />
           </div>
         ))}
       </dl>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-zinc-100 bg-white p-5 shadow-sm">
-          <h3 className="border-b border-zinc-100 pb-3 text-base font-bold">Review status</h3>
-          <div className="mt-5 flex flex-wrap items-center gap-6">
-            <div className="relative grid size-32 shrink-0 place-items-center" aria-hidden="true">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+        <div className={overviewPanel + " relative isolate flex flex-col overflow-hidden"}>
+          <span aria-hidden className="pointer-events-none absolute -bottom-24 -left-24 -z-10 h-36 w-80 rotate-12 rounded-[50%] bg-[#4FC3F7]/9" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="flex items-center gap-3 text-lg font-bold"><FaChartPie aria-hidden /> Review status</h3>
+            <Link href="/master/abstract-decisions" className={overviewLink}>View details <FaArrowRight aria-hidden /></Link>
+          </div>
+          <div className="mt-5 flex flex-1 flex-wrap items-center justify-center gap-4 sm:gap-6">
+            <div className="relative grid size-32 shrink-0 place-items-center sm:size-40 xl:size-44" aria-hidden="true">
               <svg viewBox="0 0 128 128" className="absolute inset-0 size-full">
                 <g transform="rotate(-90 64 64)" fill="none" strokeWidth={strokeWidth}>
                   {segments.length <= 1 ? (
@@ -156,11 +185,14 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
                   ))}
                 </g>
               </svg>
-              <span className="relative text-xl font-extrabold tabular-nums">{total}</span>
+              <div className="relative text-center">
+                <p className="text-2xl leading-none font-bold tabular-nums">{total}</p>
+                <p className="mt-1 text-xs text-slate-600">Total</p>
+              </div>
             </div>
             <ul className="min-w-36 flex-1 space-y-2 text-sm">
               {statuses.map(({ label, count, color }) => (
-                <li key={label} className="flex items-center gap-2 rounded-lg bg-zinc-50 px-3 py-2">
+                <li key={label} className="flex items-center gap-3 rounded-full bg-[#F2F9FF]/65 px-4 py-2.5">
                   <span aria-hidden="true" className="size-3 rounded-full" style={{ backgroundColor: color }} />
                   <span>{label}</span>
                   <strong className="ml-auto tabular-nums">{count}</strong>
@@ -170,21 +202,22 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-100 bg-white p-5 shadow-sm">
-          <h3 className="border-b border-zinc-100 pb-3 text-base font-bold">Submissions by scientific track</h3>
+        <div className={overviewPanel}>
+          <h3 className="flex items-center gap-3 text-lg font-bold"><FaChartBar aria-hidden /> Submissions by scientific track</h3>
           {bars.length === 0 ? (
             <p className="mt-4 text-sm text-zinc-600">No submissions yet.</p>
           ) : (
-            <ul className="mt-4 space-y-4">
+            <ul className="mt-5 space-y-5">
               {bars.map(([track, count]) => (
-                <li key={track}>
-                  <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                    <span>{track}</span>
-                    <strong className="tabular-nums">{count}</strong>
+                <li key={track} className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="mb-1.5 text-sm font-medium">{track}</p>
+                    <div aria-hidden className="h-2.5 overflow-hidden rounded-full bg-[#F2F9FF]">
+                      <div className="h-full rounded-full bg-linear-to-r from-[#427899] to-[#7FAFCB]" style={{ width: (count / maxTrackCount * 100) + "%" }} />
+                    </div>
                   </div>
-                  <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-zinc-100">
-                    <div className="h-full rounded-full bg-[#0A2540]" style={{ width: (count / maxTrackCount * 100) + "%" }} />
-                  </div>
+                  <strong className="grid min-w-10 place-items-center rounded-full bg-[#F2F9FF] px-2 py-1 text-sm tabular-nums"
+                    aria-label={count === 0 ? "No submissions" : undefined}>{count || "-"}</strong>
                 </li>
               ))}
             </ul>
@@ -199,12 +232,12 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
 }
 
 export default function MasterOverviewPage() {
-  const { submissions, loading, loaded, error, refresh } = useMasterSubmissions();
+  const { submissions, tracks, loading, loaded, error, refresh } = useMasterSubmissions();
 
   if (loaded) return (
     <>
       {error && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Could not refresh the overview. Showing the last synced totals.</p>}
-      <EvaluationOverview submissions={submissions} />
+      <MasterOverview submissions={submissions} scientificTracks={tracks} />
     </>
   );
 

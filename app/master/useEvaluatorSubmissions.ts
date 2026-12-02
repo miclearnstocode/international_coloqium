@@ -4,6 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/app/lib/api";
 
+export interface ScientificTrack {
+  track_id: number;
+  track_name: string;
+}
+
 export interface Submission {
   id: number;
   research_title: string;
@@ -11,6 +16,8 @@ export interface Submission {
   co_author: string | null;
   university_agency: string;
   selected_track: string;
+  track_id: number | null;
+  track_name: string | null;
   specific_track: string;
   presentation_type: string | null;
   abstract_drive_view_url: string | null;
@@ -27,6 +34,7 @@ export interface Submission {
 export function useMasterSubmissions() {
   const router = useRouter();
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [tracks, setTracks] = useState<ScientificTrack[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -50,6 +58,7 @@ export function useMasterSubmissions() {
         }
         if (response.status === 403) {
           setSubmissions([]);
+          setTracks([]);
           setLoaded(false);
           throw new Error("Master access is required.");
         }
@@ -57,6 +66,7 @@ export function useMasterSubmissions() {
         if (!response.ok) throw new Error(data.detail || "Could not load submissions.");
         if (controller.signal.aborted) return;
         setSubmissions(data.submissions);
+        setTracks(data.tracks ?? []);
         setLoaded(true);
         setError("");
       } catch (err) {
@@ -85,5 +95,5 @@ export function useMasterSubmissions() {
     setAttempt((current) => current + 1);
   }
 
-  return { submissions, loading, loaded, error, refresh };
+  return { submissions, tracks, loading, loaded, error, refresh };
 }
