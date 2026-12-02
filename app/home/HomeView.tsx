@@ -973,17 +973,17 @@ function HomeInner() {
                   <div className="flex items-center gap-1.5">
                     <div
                       role="button" tabIndex={0} aria-label="Enlarge co-host logo 1"
-                      {...logoPreview({ src: "https://res.cloudinary.com/xbloqjom/image/upload/v1794368585/hiroshima-logo.webp", alt: "Co-host 1" })}
+                      {...logoPreview({ src: "https://res.cloudinary.com/xbloqjom/image/upload/v1794368585/hiroshima-logo.webp", alt: "Co-host 1", caption: "Hiroshima University" })}
                       className="relative w-16 h-16 rounded-full overflow-hidden border border-gray-200 bg-white cursor-zoom-in hover:scale-110 transition-transform duration-300"
                     ><Image src="https://res.cloudinary.com/xbloqjom/image/upload/v1794368585/hiroshima-logo.webp" alt="Co-host 1" fill className="object-contain p-0.5" /></div>
                     <div
                       role="button" tabIndex={0} aria-label="Enlarge co-host logo 2"
-                      {...logoPreview({ src: "https://res.cloudinary.com/xbloqjom/image/upload/v1794368684/vsu-logo.png", alt: "Co-host 2" })}
+                      {...logoPreview({ src: "https://res.cloudinary.com/xbloqjom/image/upload/v1794368684/vsu-logo.png", alt: "Co-host 2", caption: "Visayas State University" })}
                       className="relative w-16 h-16 rounded-full overflow-hidden border border-gray-200 bg-white cursor-zoom-in hover:scale-110 transition-transform duration-300"
                     ><Image src="https://res.cloudinary.com/xbloqjom/image/upload/v1794368684/vsu-logo.png" alt="Co-host 2" fill className="object-contain p-0.5" /></div>
                     <div
                       role="button" tabIndex={0} aria-label="Enlarge co-host logo 3"
-                      {...logoPreview({ src: "https://res.cloudinary.com/xbloqjom/image/upload/v1794368844/usc-logo.svg", alt: "Co-host 3" })}
+                      {...logoPreview({ src: "https://res.cloudinary.com/xbloqjom/image/upload/v1794368844/usc-logo.svg", alt: "Co-host 3", caption: "University of San Carlos" })}
                       className="relative w-16 h-16 rounded-full overflow-hidden border border-gray-200 bg-white cursor-zoom-in hover:scale-110 transition-transform duration-300"
                     ><Image src="https://res.cloudinary.com/xbloqjom/image/upload/v1794368844/usc-logo.svg" alt="Co-host 3" fill className="object-contain p-0.5" /></div>
                   </div>
