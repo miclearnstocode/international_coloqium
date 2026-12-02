@@ -117,7 +117,7 @@ export default function AbstractSubmissionPage() {
       "Evolutionary and Population Biology",
       "Emerging Approaches in the Biological and Life Sciences"
     ],
-    "Track 3 – Fisheries, Marine, Bioresource, and Environmental Sciences": [
+    "Track 3 – Bioresource, Fisheries, Marine, and Environmental Sciences": [
       "Fisheries and Aquaculture",
       "Fisheries Resource Management",
       "Aquatic Animal Health and Nutrition",
