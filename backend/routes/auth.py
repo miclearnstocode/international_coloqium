@@ -89,14 +89,14 @@ def login():
         password_bytes = password.encode('utf-8')
         email.encode('utf-8')
     except UnicodeError:
-        return jsonify({'detail': 'Invalid email or password.'}), 400
+        return jsonify({'detail': 'Invalid credentials'}), 400
     if not email or not EMAIL_PATTERN.fullmatch(email) or len(email) > 100 or not 1 <= len(password_bytes) <= 72:
-        return jsonify({'detail': 'Invalid email or password.'}), 400
+        return jsonify({'detail': 'Invalid credentials'}), 400
 
     try:
         user = db.session.execute(db.select(User).where(User.email == email)).scalar_one_or_none()
         if not user or not bcrypt.check_password_hash(user.password_hash, password_bytes):
-            return jsonify({"detail": "Invalid email or password"}), 401
+            return jsonify({"detail": "Invalid credentials"}), 401
 
         remember_me = bool(data.get('remember_me', False))
         access_expiry = timedelta(days=30) if remember_me else timedelta(days=7)

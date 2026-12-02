@@ -129,7 +129,7 @@ export default function LoginPage() {
           router.push("/submission");
         }
       } else {
-        setError(data.detail || "Invalid email or password");
+        setError(res.status === 401 ? "Invalid credentials" : data.detail || "Invalid credentials");
       }
     } catch (error) {
       console.error("Login error:", error);

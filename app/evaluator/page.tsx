@@ -6,11 +6,11 @@ import { useEvaluatorSubmissions, type Submission } from "./useEvaluatorSubmissi
 
 const overviewPanel = "min-w-0 rounded-2xl border border-[#0A2540]/10 bg-white p-4 shadow-sm sm:p-5";
 
-function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
+function SubTrackDistributionChart({ subTracks }: { subTracks: [string, number][] }) {
   const plotRegion = useRef<HTMLDivElement>(null);
   const [regionWidth, setRegionWidth] = useState(0);
-  const hasTracks = tracks.length > 0;
-  const width = Math.max(regionWidth, 340, tracks.length * 92);
+  const hasSubTracks = subTracks.length > 0;
+  const width = Math.max(regionWidth, 340, subTracks.length * 164);
 
   useEffect(() => {
     const region = plotRegion.current;
@@ -18,16 +18,16 @@ function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
     const observer = new ResizeObserver(([entry]) => setRegionWidth(Math.floor(entry.contentRect.width)));
     observer.observe(region);
     return () => observer.disconnect();
-  }, [hasTracks]);
+  }, [hasSubTracks]);
   const bottom = 154;
   const top = 25;
-  const step = Math.max(1, Math.ceil(Math.max(0, ...tracks.map(([, count]) => count)) / 3));
+  const step = Math.max(1, Math.ceil(Math.max(0, ...subTracks.map(([, count]) => count)) / 3));
   const ticks = [0, step, step * 2, step * 3];
   const y = (count: number) => bottom - (count / (step * 3)) * (bottom - top);
-  const points = tracks.map(([track, count], index) => ({
-    track,
+  const points = subTracks.map(([subTrack, count], index) => ({
+    subTrack,
     count,
-    x: 44 + ((index + 0.5) * (width - 52)) / tracks.length,
+    x: 44 + ((index + 0.5) * (width - 52)) / subTracks.length,
     y: y(count),
   }));
 
@@ -36,18 +36,18 @@ function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
   return (
     <div className={overviewPanel}>
       <h3 className="flex items-center gap-3 text-lg font-bold">
-        <FaChartLine aria-hidden className="text-[#0A2540]" /> Submission distribution by track
+        <FaChartLine aria-hidden className="text-[#0A2540]" /> Submission distribution by sub-track
       </h3>
-      {!hasTracks ? (
+      {!hasSubTracks ? (
         <p className="mt-4 text-sm text-zinc-600">No submissions yet.</p>
       ) : (
-        <div ref={plotRegion} className="mt-3 overflow-x-auto" role="region" aria-label="Scientific track distribution chart" tabIndex={0}>
+        <div ref={plotRegion} className="mt-3 overflow-x-auto" role="region" aria-label="Scientific sub-track distribution chart" tabIndex={0}>
           <svg
             viewBox={`0 0 ${width} 186`}
             className="block w-full"
             style={{ minWidth: width }}
             role="img"
-            aria-label={points.map(({ track, count }) => `${track}: ${count}`).join("; ")}
+            aria-label={points.map(({ subTrack, count }) => `${subTrack}: ${count}`).join("; ")}
           >
             {ticks.map((tick) => (
               <g key={tick}>
@@ -61,13 +61,13 @@ function TrackDistributionChart({ tracks }: { tracks: [string, number][] }) {
                 <polyline points={line} fill="none" stroke="#0A2540" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
               </>
             )}
-            {points.map(({ track, count, x, y: position }) => (
-              <g key={track}>
-                <title>{`${track}: ${count}`}</title>
+            {points.map(({ subTrack, count, x, y: position }) => (
+              <g key={subTrack}>
+                <title>{`${subTrack}: ${count}`}</title>
                 <circle cx={x} cy={position} r="5" fill="#28650C" stroke="white" strokeWidth="1.5" />
                 <text x={x} y={position - 9} textAnchor="middle" className="fill-[#0B2A4A] text-[11px] font-bold">{count}</text>
                 <text x={x} y="177" textAnchor="middle" className="fill-zinc-600 text-[11px]">
-                  {track.match(/^Track\s+\d+/i)?.[0] ?? (track.length > 14 ? track.slice(0, 13) + "…" : track)}
+                  {subTrack.length > 24 ? subTrack.slice(0, 23) + "…" : subTrack}
                 </text>
               </g>
             ))}
@@ -109,20 +109,22 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
     offset += length;
     return segment;
   });
-  const countsByTrack = new Map<number | null, [string, number]>();
-  for (const { track_id, track_name } of submissions) {
-    const id = track_id ?? null;
-    const track = countsByTrack.get(id);
-    if (track) {
-      track[1] += 1;
+  const countsBySubTrack = new Map<string, [string, number]>();
+  for (const { specific_track } of submissions) {
+    const label = specific_track?.trim().replace(/\s+/g, " ") || "Unassigned sub-track";
+    const key = label.toLowerCase();
+    const subTrack = countsBySubTrack.get(key);
+    if (subTrack) {
+      subTrack[1] += 1;
     } else {
-      countsByTrack.set(id, [track_name ?? (id === null ? "Unassigned track" : `Track ID ${id}`), 1]);
+      countsBySubTrack.set(key, [label, 1]);
     }
   }
-  const tracks = [...countsByTrack.values()];
-  const bars = [...tracks].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const orderedTracks = [...tracks].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-  const maxTrackCount = bars[0]?.[1] ?? 1;
+  const subTracks = [...countsBySubTrack.values()];
+  const bars = [...subTracks].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const orderedSubTracks = [...subTracks].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+  const assignedTrackName = submissions.find(({ track_name }) => track_name)?.track_name;
+  const maxSubTrackCount = bars[0]?.[1] ?? 1;
 
   return (
     <section id="overview" aria-labelledby="overview-heading" className="space-y-4">
@@ -192,19 +194,20 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
         </div>
 
         <div className={overviewPanel}>
-          <h3 className="flex items-center gap-3 text-lg font-bold"><FaChartBar aria-hidden /> Submissions by scientific track</h3>
+          <h3 className="flex items-center gap-3 text-lg font-bold"><FaChartBar aria-hidden /> Submissions by sub-track</h3>
+          {assignedTrackName && <p className="mt-1 text-sm text-slate-600">{assignedTrackName}</p>}
           {bars.length === 0 ? (
             <p className="mt-4 text-sm text-zinc-600">No submissions yet.</p>
           ) : (
             <ul className="mt-5 space-y-5">
-              {bars.map(([track, count]) => (
-                <li key={track}>
+              {bars.map(([subTrack, count]) => (
+                <li key={subTrack}>
                   <div className="mb-2 flex items-baseline justify-between gap-3 text-sm font-medium">
-                    <span>{track}</span>
+                    <span>{subTrack}</span>
                     <strong className="tabular-nums">{count}</strong>
                   </div>
                   <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-[#F2F9FF]">
-                    <div className="h-full rounded-full bg-[#0A2540]" style={{ width: (count / maxTrackCount * 100) + "%" }} />
+                    <div className="h-full rounded-full bg-[#0A2540]" style={{ width: (count / maxSubTrackCount * 100) + "%" }} />
                   </div>
                 </li>
               ))}
@@ -212,7 +215,7 @@ function EvaluationOverview({ submissions }: { submissions: Submission[] }) {
           )}
         </div>
         <div className="min-w-0 lg:col-span-2">
-          <TrackDistributionChart tracks={orderedTracks} />
+          <SubTrackDistributionChart subTracks={orderedSubTracks} />
         </div>
       </div>
     </section>
