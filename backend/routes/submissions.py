@@ -8,7 +8,7 @@ import os, re, tempfile, traceback
 from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.utils import secure_filename
 from google_drive import extract_file_id, set_drive_file_trashed, upload_file_to_drive, trash_file_from_drive
-from models import db, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractSubmission, AbstractSubmissionRequest, SUC
+from models import db, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractSubmission, AbstractSubmissionRequest, SUC, Track
 from utils.pdf import generate_abstract_pdf
 from utils.decorators import staff_required
 
@@ -186,6 +186,12 @@ def submit_abstract():
                     return replay_submission(existing, payload_hash)
                 raise
 
+        track = Track.query.filter_by(track_name=payload['selected_track'].strip()).one_or_none()
+        if track is None:
+            db.session.rollback()
+            return jsonify({"detail": "Choose a valid scientific track."}), 400
+        payload['selected_track'] = track.track_name
+
         pdf_path = generate_abstract_pdf(payload)
         author_surname = (payload['author'].split(',')[0].split() or payload['author'].split())[-1]
         safe_title = re.sub(r'[^\w\s-]', '', payload['research_title']).replace(' ', '_')[:50]
@@ -195,7 +201,7 @@ def submit_abstract():
         ensure_submission_agency(payload['university_agency'])
 
         submission = AbstractSubmission(
-            sender_id=sender_id, user_id=sender_id, **payload,
+            sender_id=sender_id, user_id=sender_id, track_id=track.track_id, **payload,
             abstract_drive_view_url=view_url, abstract_drive_download_url=download_url, status='pending',
         )
         db.session.add(submission)
@@ -265,6 +271,14 @@ def update_abstract(submission_id):
             if not data.get(field):
                 return jsonify({"detail": f"{field.replace('_', ' ').title()} is required"}), 400
 
+        selected_track = data['selected_track']
+        if not isinstance(selected_track, str):
+            return jsonify({"detail": "Choose a valid scientific track."}), 400
+        track = Track.query.filter_by(track_name=selected_track.strip()).one_or_none()
+        if track is None:
+            return jsonify({"detail": "Choose a valid scientific track."}), 400
+        data['selected_track'] = track.track_name
+
         # Check if university/agency exists in database, if not add it
         agency_name = data['university_agency'].strip()
         existing_agency = SUC.query.filter_by(name=agency_name).first()
@@ -299,7 +313,8 @@ def update_abstract(submission_id):
         )
 
         # Update submission fields
-        submission.selected_track = data['selected_track']
+        submission.track_id = track.track_id
+        submission.selected_track = track.track_name
         submission.specific_track = data['specific_track']
         submission.research_title = data['research_title']
         submission.author = data['author']

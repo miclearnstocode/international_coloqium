@@ -2,6 +2,7 @@
 
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import FeedbackDialog from "../components/FeedbackDialog";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -71,6 +72,7 @@ export default function AbstractSubmissionPage() {
   const [previewUrl, setPreviewUrl] = useState("");
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [updateFeedback, setUpdateFeedback] = useState<{ message: string; warning: boolean } | null>(null);
   const [submittedData, setSubmittedData] = useState<any>(null);
   const [previewGenerated, setPreviewGenerated] = useState(false);
   const [mySubmissions, setMySubmissions] = useState<AbstractSubmissionRecord[]>([]);
@@ -95,52 +97,61 @@ export default function AbstractSubmissionPage() {
 
 
   const trackData = {
-    "Track 1 – Agriculture, Animal": [
-      "Crop science and sustainable crop production",
-      "Animal science and livestock production",
-      "Soil science and crop protection",
-      "Agricultural and aquatic biotechnology",
-      "Sustainable production systems"
+    "Track 1 – Agricultural and Animal Sciences": [
+      "Crop Science and Sustainable Crop Production",
+      "Animal Science and Sustainable Livestock Production",
+      "Soil Science and Soil Resource Management",
+      "Crop Protection and Integrated Pest Management",
+      "Climate-Smart and Sustainable Agricultural Production Systems",
+      "Agroecology and Integrated Farming Systems",
+      "Precision and Smart Agriculture "
     ],
     "Track 2 – Life, Biological, and Biotechnology Sciences": [
-      "Molecular biology and biotechnology",
-      "Genetics and genomics",
-      "Microbiology",
-      "Ecology and biodiversity",
-      "Plant, animal, and aquatic biology",
-      "Genetic resources and conservation"
+      "Agricultural Biotechnology and Crop and Livestock Improvement",
+      "Molecular Biology and Biotechnology",
+      "Genetics, Genomics, and Bioinformatics",
+      "Microbiology and Microbial Biotechnology",
+      "Ecology and Biodiversity",
+      "Plant, Animal, and Aquatic Biology",
+      "Genetic Resources, Conservation, and Sustainable Utilization",
+      "Evolutionary and Population Biology",
+      "Emerging Approaches in the Biological and Life Sciences"
     ],
-    "Track 3 – Bioresource, Fisheries, Marine, and Environmental Sciences": [
-      "Marine and coastal ecosystems",
-      "Marine biodiversity and conservation",
-      "Fisheries resource management",
-      "Aquatic and marine bioresources",
-      "Natural resource management",
-      "Forestry and agroforestry",
-      "Climate change and resilience",
-      "Environmental science",
-      "Circular bioeconomy",
-      "Fisheries and aquaculture",
-      "Aquatic animal health and nutrition"
+    "Track 3 – Fisheries, Marine, Bioresource, and Environmental Sciences": [
+      "Fisheries and Aquaculture",
+      "Fisheries Resource Management",
+      "Aquatic Animal Health and Nutrition",
+      "Marine and Coastal Ecosystems",
+      "Marine Biodiversity and Conservation",
+      "Aquatic and Marine Bioresources",
+      "Natural Resource and Ecosystem Management",
+      "Forestry and Agroforestry",
+      "Climate Change, Adaptation, and Resilience",
+      "Environmental Science and Environmental Management",
+      "Circular Bioeconomy and Sustainable Bioresource Utilization"
+
     ],
     "Track 4 – Food, Nutrition, and One Health": [
-      "Food science and technology",
-      "Food safety and quality",
-      "Nutrition",
-      "One Health",
-      "Plant, animal, and aquatic health",
-      "Sustainable food systems",
-      "Seafood safety and processing"
+      "Food Science, Technology, and Innovation",
+      "Food Safety and Quality",
+      "Human and Animal Nutrition",
+      "One Health and Emerging Health Challenges",
+      "Plant, Animal, and Aquatic Health",
+      "Sustainable and Resilient Food Systems",
+      "Seafood Safety, Quality, and Processing",
+      "Functional Foods and Value-Added Products"
+
     ],
     "Track 5 – Innovation, Economics, and Sustainable Development": [
-      "Agricultural and fisheries economics",
-      "Extension and communication",
-      "Rural and coastal community development",
-      "Agribusiness and entrepreneurship",
-      "Digital and precision agriculture",
-      "Smart farming and aquaculture",
-      "Artificial intelligence and emerging technologies",
-      "Policy, governance, and sustainable development"
+      "Agricultural, Fisheries, and Resource Economics",
+      "Agricultural Extension and Development Communication",
+      "Rural and Coastal Community Development",
+      "Agribusiness, Entrepreneurship, and Value Chains",
+      "Digital Agriculture and Precision Technologies",
+      "Smart Farming and Smart Aquaculture",
+      "Artificial Intelligence and Emerging Technologies",
+      "Technology Adoption, Innovation, and Knowledge Transfer",
+      "Policy, Governance, and Sustainable Development"
     ]
   };
 
@@ -149,7 +160,13 @@ export default function AbstractSubmissionPage() {
     const fetchSUCs = async () => {
       try {
         const res = await apiFetch("/api/sucs");
+        if (!res.ok) {
+          throw new Error(`Failed to fetch agencies: ${res.status}`);
+        }
         const data = await res.json();
+        if (!Array.isArray(data)) {
+          throw new Error("Agency response was not a list");
+        }
         setSucs(data);
       } catch (error) {
         console.error("Failed to fetch SUCs", error);
@@ -268,11 +285,14 @@ export default function AbstractSubmissionPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const filteredAgencies = sucs.filter(suc =>
-    suc.name.toLowerCase().includes(agencySearch.toLowerCase()) ||
-    suc.abbreviation?.toLowerCase().includes(agencySearch.toLowerCase()) ||
-    suc.region?.toLowerCase().includes(agencySearch.toLowerCase())
-  );
+  const searchTerm = agencySearch.toLowerCase();
+  const filteredAgencies = sucs.filter((suc) => {
+    if (typeof suc?.name !== "string") return false;
+
+    return [suc.name, suc.abbreviation, suc.region].some(
+      (value) => typeof value === "string" && value.toLowerCase().includes(searchTerm)
+    );
+  });
 
   const handleChange = (e: any) => {
     const { name, value } = e.target;
@@ -480,17 +500,11 @@ export default function AbstractSubmissionPage() {
       if (res.ok) {
         const data = await res.json();
         if (isEditing) {
-          setLoading(false);
-          setEditingSubmissionId(null);
-          setPreviewUrl("");
-          setPreviewGenerated(false);
-          setFormData(emptyFormData);
-          setShowCustomAgency(false);
-          setCustomAgency("");
-          setSelectedAgency("");
-          setView("submissions");
-          await fetchMySubmissions();
-          alert(data.warning || data.message || "Submission updated successfully.");
+          cancelEdit();
+          setUpdateFeedback({
+            message: data.warning || data.message || "Submission updated successfully.",
+            warning: Boolean(data.warning),
+          });
           return;
         }
         if (storageKey) {
@@ -870,27 +884,26 @@ export default function AbstractSubmissionPage() {
         </div>
       )}
 
-      {/* Success Modal */}
+      {updateFeedback && (
+        <FeedbackDialog
+          title={updateFeedback.warning ? "Abstract updated with a warning" : "Abstract updated"}
+          message={updateFeedback.message}
+          tone={updateFeedback.warning ? "warning" : "success"}
+          onDismiss={() => setUpdateFeedback(null)}
+        />
+      )}
       {showSuccessModal && submittedData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 text-center">
-            <div className="w-20 h-20 bg-[#E9F5E1] rounded-full flex items-center justify-center mx-auto mb-6">
-              <FaCheck className="text-[#0A5C0A] text-4xl" />
-            </div>
-            <h2 className="text-2xl font-bold text-[#0A2540] mb-3">Submission Successful!</h2>
-            <p className="text-zinc-600 mb-4">Your abstract has been submitted successfully.</p>
-            <div className="bg-[#F2F9FF] border border-[#4FC3F7]/30 rounded-lg p-4 mb-6">
-              <p className="text-sm text-[#0A2540]">
-                <span className="font-semibold">Status:</span> {submittedData.status}
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-2 text-zinc-500 text-sm">
-              <FaSpinner className="animate-spin" />
-              Redirecting to My Submissions...
-            </div>
+        <FeedbackDialog title="Submission Successful!" message="Your abstract has been submitted successfully.">
+          <div className="mb-6 rounded-lg border border-[#4FC3F7]/30 bg-[#F2F9FF] p-4">
+            <p className="text-sm text-[#0A2540]">
+              <span className="font-semibold">Status:</span> {submittedData.status}
+            </p>
           </div>
-        </div>
+          <div className="flex items-center justify-center gap-2 text-sm text-zinc-500">
+            <FaSpinner className="animate-spin" />
+            Redirecting to My Submissions...
+          </div>
+        </FeedbackDialog>
       )}
 
       <div className="max-w-5xl mx-auto w-full px-6 py-12">
@@ -1291,7 +1304,7 @@ export default function AbstractSubmissionPage() {
                         const cleaned = e.target.value.replace(/[^\d+\-()\s]/g, '');
                         setFormData({ ...formData, phone_number: cleaned });
                       }}
-                      required placeholder="e.g., 0917-123-4567" pattern="[0-9+\-()\s]*"
+                      required placeholder="e.g., 0917-123-4567"
                       className="w-full pl-10 pr-4 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#76B947] focus:ring-1 focus:ring-[#76B947] transition-all" />
                   </div>
                 </div>

@@ -191,7 +191,7 @@ def generate_abstract_pdf(data):
         [Paragraph(data['abstract'].replace('\n', '<br/>'), abstract_style)]
     ]
     
-    abstract_table = Table(abstract_data, colWidths=[7*inch])
+    abstract_table = Table(abstract_data, colWidths=[7*inch], splitInRow=1)
     abstract_table.setStyle(TableStyle([
         ('GRID', (0, 0), (-1, -1), 0.75, BORDER_GREEN),
         ('BOX', (0, 0), (-1, -1), 1.5, BORDER_GREEN),

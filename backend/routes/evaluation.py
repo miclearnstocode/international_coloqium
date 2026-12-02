@@ -4,7 +4,7 @@ import smtplib
 from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.orm import load_only
-from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, User, db
+from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, EvaluatorAssignment, Track, User, db
 from utils.acceptance_email import send_acceptance_email, send_rejection_email
 from utils.decorators import evaluator_required, super_admin_required
 from utils.evaluator_report_pdf import generate_evaluator_report_pdf
@@ -19,11 +19,30 @@ REVIEW_FIELDS = (
 )
 
 
+def assigned_track_filter():
+    return db.session.query(EvaluatorAssignment.evaluator_id).join(
+        Track, Track.track_id == EvaluatorAssignment.track_id,
+    ).filter(
+        EvaluatorAssignment.user_id == int(get_jwt_identity()),
+        db.or_(
+            AbstractSubmission.track_id == Track.track_id,
+            db.and_(
+                AbstractSubmission.track_id.is_(None),
+                AbstractSubmission.selected_track == Track.track_name,
+            ),
+        ),
+    ).exists()
+
+
+def assigned_submissions():
+    return AbstractSubmission.query.filter(assigned_track_filter())
+
+
 @evaluation_bp.get('/api/evaluator/submissions')
 @evaluator_required
 def list_submissions():
     submissions = []
-    for submission, acceptance, rejection in decision_query().all():
+    for submission, acceptance, rejection in decision_query().filter(assigned_track_filter()).all():
         row = submission.to_dict()
         entry = {field: row[field] for field in REVIEW_FIELDS}
         if submission.status == 'accepted' and acceptance is not None:
@@ -54,7 +73,7 @@ def export_submissions():
     if (track and len(track) > 255) or (specific_track and len(specific_track) > 255):
         return jsonify({'detail': 'Track and sub-track filters are too long.'}), 400
 
-    query = AbstractSubmission.query
+    query = assigned_submissions()
     if status != 'all':
         query = query.filter(AbstractSubmission.status == status)
     if track:
@@ -82,7 +101,7 @@ def export_submissions():
 @evaluation_bp.get('/api/evaluator/submissions/<int:submission_id>/abstract')
 @evaluator_required
 def get_abstract_text(submission_id):
-    submission = db.session.get(AbstractSubmission, submission_id)
+    submission = assigned_submissions().filter_by(id=submission_id).one_or_none()
     if submission is None:
         return jsonify({'detail': 'Submission not found.'}), 404
     response = jsonify({'abstract': submission.abstract})
@@ -169,8 +188,8 @@ def record_evaluator_decision(submission_id, status):
 
 
 def accept_and_notify(submission_id):
-    updated = AbstractSubmission.query.filter_by(id=submission_id, status='pending').update(
-        {'status': 'accepted'}
+    updated = assigned_submissions().filter_by(id=submission_id, status='pending').update(
+        {'status': 'accepted'}, synchronize_session=False
     )
     if updated:
         record_evaluator_decision(submission_id, 'accepted')
@@ -181,7 +200,7 @@ def accept_and_notify(submission_id):
     else:
         db.session.rollback()
 
-    submission = db.session.get(AbstractSubmission, submission_id)
+    submission = assigned_submissions().filter_by(id=submission_id).one_or_none()
     if submission is None:
         return jsonify({'detail': 'Submission not found.'}), 404
     if submission.status != 'accepted':
@@ -233,8 +252,8 @@ def decide_submission(submission_id):
         return jsonify({'detail': 'Enter a rejection reason of 1 to 2,000 characters.'}), 400
 
     if reason is not None:
-        updated = AbstractSubmission.query.filter_by(id=submission_id, status='pending').update(
-            {'status': 'rejected'}
+        updated = assigned_submissions().filter_by(id=submission_id, status='pending').update(
+            {'status': 'rejected'}, synchronize_session=False
         )
         if updated:
             record_evaluator_decision(submission_id, 'rejected')
@@ -245,7 +264,7 @@ def decide_submission(submission_id):
         else:
             db.session.rollback()
 
-    submission = db.session.get(AbstractSubmission, submission_id)
+    submission = assigned_submissions().filter_by(id=submission_id).one_or_none()
     if submission is None:
         return jsonify({'detail': 'Submission not found.'}), 404
     if submission.status == 'pending' and reason is None:

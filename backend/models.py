@@ -45,11 +45,27 @@ class User(db.Model):
         }
 
 
+class Track(db.Model):
+    __tablename__ = 'tracks'
+    track_id = db.Column(db.Integer, primary_key=True)
+    track_no = db.Column(db.SmallInteger, nullable=False, unique=True)
+    track_name = db.Column(db.String(255), nullable=False)
+
+
+class EvaluatorAssignment(db.Model):
+    __tablename__ = 'evaluators'
+    evaluator_id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True)
+    track_id = db.Column(db.Integer, db.ForeignKey('tracks.track_id'), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+
+
 class AbstractSubmission(db.Model):
     __tablename__ = 'abstract_submissions'
     id = db.Column(db.Integer, primary_key=True)
     sender_id = db.Column(db.Integer, nullable=False)
     user_id = db.Column(db.Integer, nullable=False)
+    track_id = db.Column(db.Integer, db.ForeignKey('tracks.track_id'), index=True)
     selected_track = db.Column(db.String(255), nullable=False)
     specific_track = db.Column(db.String(255), nullable=False)
     research_title = db.Column(db.String(500), nullable=False)
