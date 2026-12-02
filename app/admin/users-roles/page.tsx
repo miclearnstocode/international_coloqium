@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  FaArrowRight, FaCalendarAlt, FaCheckCircle, FaChevronDown, FaClipboardList, FaEnvelope, FaLock, FaUserPlus, FaCheck, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash, FaHome, FaPencilAlt,
+  FaArrowRight, FaCalendarAlt, FaCheckCircle, FaChevronDown, FaClipboardList, FaEnvelope, FaLock, FaUserPlus, FaCheck, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash, FaPencilAlt,
   FaPlus, FaRegEnvelope, FaSave, FaSearch, FaStar, FaTimes, FaTrash,
   FaUser, FaUsers, FaUserShield,
 } from "react-icons/fa";
@@ -55,10 +54,6 @@ const paginationButton = "grid size-9 place-items-center rounded-xl border borde
 
 export default function UsersAndRolesPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
-  const stats = { total: users.length, admin: 0, master: 0, evaluator: 0, user: 0 };
-  for (const { role } of users) {
-    if (isKnownRole(role)) stats[role] += 1;
-  }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -173,6 +168,11 @@ export default function UsersAndRolesPage() {
     });
   }, [users, searchQuery, roleFilter]);
 
+  const stats = { total: filtered.length, admin: 0, master: 0, evaluator: 0, user: 0 };
+  for (const { role } of filtered) {
+    if (isKnownRole(role)) stats[role] += 1;
+  }
+
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const offset = (currentPage - 1) * pageSize;
@@ -265,13 +265,6 @@ export default function UsersAndRolesPage() {
         <AdminHeader />
 
         <div className="mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-7 xl:px-9 xl:py-8">
-          <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-3 text-sm text-[#52618c]">
-            <Link href="/dashboard" aria-label="Dashboard" className="rounded hover:text-blue-700">
-              <FaHome aria-hidden />
-            </Link>
-            <span aria-hidden>/</span>
-            <span aria-current="page">Users &amp; Roles</span>
-          </nav>
           <header className="mb-4">
             <h1 className="text-3xl leading-tight font-bold tracking-tight sm:text-4xl">Users &amp; Roles</h1>
             <p className="mt-1 text-sm text-[#52618c] sm:text-base">Manage system accounts and their access levels.</p>
@@ -381,11 +374,11 @@ export default function UsersAndRolesPage() {
           )}
 
           <div aria-label="Account totals" aria-busy={loading} className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-            <StatCard label="Total Users" value={stats.total} loading={loading} icon={FaUsers} color="bg-blue-100 text-blue-700" />
-            <StatCard label="Admins" value={stats.admin} loading={loading} icon={FaUserShield} color="bg-violet-100 text-violet-700" />
-            <StatCard label="Master" value={stats.master} loading={loading} icon={FaUser} color="bg-cyan-100 text-cyan-800" />
-            <StatCard label="Evaluators" value={stats.evaluator} loading={loading} icon={FaCheck} color="bg-green-100 text-green-700" />
-            <StatCard label="Regular Users" value={stats.user} loading={loading} icon={FaUsers} color="bg-orange-100 text-orange-700" />
+            <StatCard label="Total Users" value={roleFilter === "all" ? stats.total : null} loading={loading} icon={FaUsers} color="bg-blue-100 text-blue-700" />
+            <StatCard label="Admins" value={roleFilter === "all" || roleFilter === "admin" ? stats.admin : null} loading={loading} icon={FaUserShield} color="bg-violet-100 text-violet-700" />
+            <StatCard label="Master" value={roleFilter === "all" || roleFilter === "master" ? stats.master : null} loading={loading} icon={FaUser} color="bg-cyan-100 text-cyan-800" />
+            <StatCard label="Evaluators" value={roleFilter === "all" || roleFilter === "evaluator" ? stats.evaluator : null} loading={loading} icon={FaCheck} color="bg-green-100 text-green-700" />
+            <StatCard label="Regular Users" value={roleFilter === "all" || roleFilter === "user" ? stats.user : null} loading={loading} icon={FaUsers} color="bg-orange-100 text-orange-700" />
           </div>
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -666,19 +659,19 @@ function RoleBadge({ role }: { role: string }) {
 
 function StatCard({ label, value, loading, color, icon: Icon }: {
   label: string;
-  value: number;
+  value: number | null;
   loading: boolean;
   color: string;
   icon: typeof FaUser;
 }) {
   return (
-    <div className="flex min-h-20 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-sm 2xl:gap-4 2xl:px-4">
+    <div className="flex min-h-20 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-sm transition-shadow hover:shadow-md motion-safe:transition-[translate,box-shadow] motion-safe:hover:-translate-y-0.5 2xl:gap-4 2xl:px-4">
       <span className={"grid size-10 shrink-0 place-items-center rounded-full sm:size-11 2xl:size-12 " + color}>
         <Icon aria-hidden className="size-5" />
       </span>
       <div className="min-w-0">
         <p className="text-sm leading-tight text-[#46567e]">{label}</p>
-        <p className="mt-1.5 text-2xl leading-none font-bold tabular-nums">{loading ? "—" : value.toLocaleString()}</p>
+        <p className="mt-1.5 text-2xl leading-none font-bold tabular-nums">{loading ? "—" : value?.toLocaleString() ?? "-"}</p>
       </div>
     </div>
   );

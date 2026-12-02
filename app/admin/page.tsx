@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import {FaHome, FaChevronRight, FaChevronLeft, FaSearch, FaChevronDown, FaEllipsisH, FaEdit,} from "react-icons/fa";
+import {FaChevronRight, FaChevronLeft, FaSearch, FaChevronDown, FaEllipsisH, FaEdit,} from "react-icons/fa";
 import { Sidebar } from "@/app/admin/admin-components/Sidebar";
 import { AdminHeader } from "@/app/admin/admin-components/AdminHeader";
 import {PAGES, hasStructure, PageDefinition, SectionDefinition,} from "@/app/admin/content-structures";
@@ -388,10 +387,6 @@ export default function AdminPages() {
 
         <div className="mx-auto grid max-w-[1740px] items-start gap-x-5 gap-y-4 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_minmax(280px,30%)] xl:px-7">
           <header className="min-w-0 xl:col-span-2">
-            <nav aria-label="Breadcrumb" className="mb-2.5 flex items-center gap-3 text-sm text-[#52618c]">
-              <Link href="/dashboard" aria-label="Dashboard" className="rounded hover:text-blue-700"><FaHome aria-hidden /></Link>
-              <span aria-hidden>/</span><span aria-current="page">Pages</span>
-            </nav>
             <h1 id="pages-title" className="text-3xl leading-tight font-bold tracking-tight">Pages</h1>
             <p className="mt-1.5 text-sm text-[#52618c]">Manage the content of the 3rd International Agri-Life &amp; Bioresource Science Symposium website.</p>
           </header>

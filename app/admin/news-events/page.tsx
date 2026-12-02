@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
-  FaHome,
   FaRegListAlt,
   FaRegNewspaper,
   FaPencilAlt,
@@ -345,13 +343,6 @@ export default function AdminNewsEvents() {
 
         <div className="mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-7 xl:px-9 xl:py-8">
           <div className="mb-6">
-            <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-3 text-sm font-medium text-slate-600">
-              <Link href="/dashboard" aria-label="Dashboard" className="rounded text-slate-500 hover:text-blue-700">
-                <FaHome aria-hidden className="size-5" />
-              </Link>
-              <span aria-hidden>/</span>
-              <span aria-current="page">News &amp; Events</span>
-            </nav>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h1 className="text-3xl leading-tight font-bold tracking-tight text-[#0c1429] xl:text-4xl">
