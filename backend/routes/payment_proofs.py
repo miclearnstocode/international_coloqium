@@ -121,7 +121,7 @@ def upload_payment_proof(submission_id):
 def download_payment_proof(submission_id):
     user = db.session.get(User, int(get_jwt_identity()))
     submission = db.session.get(AbstractSubmission, submission_id)
-    if not user or not submission or (submission.sender_id != user.id and user.role not in ('staff', 'admin')):
+    if not user or not submission or (submission.sender_id != user.id and user.role not in ('master', 'admin')):
         return jsonify({'detail': 'Proof of payment not found.'}), 404
 
     proof = db.session.get(AbstractPaymentProof, submission_id)

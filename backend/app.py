@@ -5,6 +5,7 @@ from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, verify_jwt_in_request
 from datetime import timedelta
+from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 import os, traceback
 from routes import ALL_BLUEPRINTS
@@ -83,10 +84,13 @@ def handle_options():
 
 @app.errorhandler(Exception)
 def handle_exception(e):
-    traceback.print_exc()
-    if hasattr(e, 'code') and e.code:
-        return jsonify({"msg": str(e.description or "Error")}), e.code
-    return jsonify({"error": str(e)}), 500
+    if isinstance(e, HTTPException):
+        response = e.get_response()
+        response.set_data(app.json.dumps({"msg": e.description}))
+        response.mimetype = "application/json"
+        return response
+    app.logger.exception("Unhandled request error")
+    return jsonify({"error": "Internal server error"}), 500
 
 def super_admin_required(fn):
     @wraps(fn)

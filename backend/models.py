@@ -32,7 +32,7 @@ class User(db.Model):
     full_name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(100), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
-    role = db.Column(db.Enum('user', 'staff', 'admin', 'evaluator'), nullable=False, default='user')
+    role = db.Column(db.Enum('user', 'master', 'admin', 'evaluator'), nullable=False, default='user')
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
     def to_dict(self):
@@ -146,7 +146,7 @@ class AbstractEvaluatorDecision(db.Model):
     __tablename__ = 'abstract_evaluator_decisions'
     submission_id = db.Column(db.Integer, primary_key=True)
     evaluator_id = db.Column(db.Integer, nullable=False)
-    evaluator_name = db.Column(db.String(100), nullable=False)
+    evaluator_name = db.Column(db.String(100), nullable=True)
     status = db.Column(db.Enum('accepted', 'rejected'), nullable=False)
 
 

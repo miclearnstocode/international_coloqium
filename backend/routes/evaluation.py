@@ -4,9 +4,9 @@ import smtplib
 from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.orm import load_only
-from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, EvaluatorAssignment, Track, User, db
+from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, EvaluatorAssignment, User, db
 from utils.acceptance_email import send_acceptance_email, send_rejection_email
-from utils.decorators import evaluator_required, super_admin_required
+from utils.decorators import evaluator_required, master_required, super_admin_required
 from utils.evaluator_report_pdf import generate_evaluator_report_pdf
 
 evaluation_bp = Blueprint('evaluation', __name__)
@@ -20,17 +20,9 @@ REVIEW_FIELDS = (
 
 
 def assigned_track_filter():
-    return db.session.query(EvaluatorAssignment.evaluator_id).join(
-        Track, Track.track_id == EvaluatorAssignment.track_id,
-    ).filter(
+    return db.session.query(EvaluatorAssignment.evaluator_id).filter(
         EvaluatorAssignment.user_id == int(get_jwt_identity()),
-        db.or_(
-            AbstractSubmission.track_id == Track.track_id,
-            db.and_(
-                AbstractSubmission.track_id.is_(None),
-                AbstractSubmission.selected_track == Track.track_name,
-            ),
-        ),
+        EvaluatorAssignment.track_id == AbstractSubmission.track_id,
     ).exists()
 
 
@@ -41,10 +33,27 @@ def assigned_submissions():
 @evaluation_bp.get('/api/evaluator/submissions')
 @evaluator_required
 def list_submissions():
+    return submission_list_response(decision_query().filter(assigned_track_filter()).all())
+
+
+@evaluation_bp.get('/api/master/submissions')
+@master_required
+def list_master_submissions():
+    rows = decision_query().add_entity(AbstractEvaluatorDecision).add_columns(User.full_name).outerjoin(
+        AbstractEvaluatorDecision, AbstractEvaluatorDecision.submission_id == AbstractSubmission.id,
+    ).outerjoin(User, User.id == AbstractEvaluatorDecision.evaluator_id).all()
+    return submission_list_response(rows)
+
+
+def submission_list_response(rows):
     submissions = []
-    for submission, acceptance, rejection in decision_query().filter(assigned_track_filter()).all():
+    for submission, acceptance, rejection, *attribution in rows:
         row = submission.to_dict()
         entry = {field: row[field] for field in REVIEW_FIELDS}
+        if attribution:
+            decision, evaluator_name = attribution
+            if decision and decision.status == submission.status:
+                entry['evaluator_name'] = evaluator_name or decision.evaluator_name
         if submission.status == 'accepted' and acceptance is not None:
             entry['acceptance_email'] = 'sent' if acceptance.sent_at else 'pending'
         if submission.status == 'rejected' and rejection is not None:
@@ -56,9 +65,9 @@ def list_submissions():
     return response
 
 
-@evaluation_bp.post('/api/evaluator/submissions/export')
-@evaluator_required
-def export_submissions():
+@evaluation_bp.post('/api/master/submissions/export')
+@master_required
+def export_master_submissions():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({'detail': 'Export filters are required.'}), 400
@@ -73,7 +82,7 @@ def export_submissions():
     if (track and len(track) > 255) or (specific_track and len(specific_track) > 255):
         return jsonify({'detail': 'Track and sub-track filters are too long.'}), 400
 
-    query = assigned_submissions()
+    query = AbstractSubmission.query
     if status != 'all':
         query = query.filter(AbstractSubmission.status == status)
     if track:
@@ -87,12 +96,12 @@ def export_submissions():
     if not submissions:
         return jsonify({'detail': 'No submissions match the selected filters.'}), 404
 
-    pdf = generate_evaluator_report_pdf(submissions, status, track, specific_track)
+    pdf = generate_evaluator_report_pdf(submissions, status, track, specific_track, title="Master Submissions Report")
     response = send_file(
         pdf,
         mimetype='application/pdf',
         as_attachment=False,
-        download_name='evaluator-submissions.pdf',
+        download_name='master-submissions.pdf',
     )
     response.headers['Cache-Control'] = 'no-store'
     return response

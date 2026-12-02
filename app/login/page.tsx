@@ -54,6 +54,9 @@ export default function LoginPage() {
             if (user.role === "evaluator") {
               router.replace("/evaluator");
               return;
+            } else if (user.role === "master") {
+              router.replace("/master");
+              return;
             } else if (user.role === "admin") {
               router.replace("/dashboard");
               return;
@@ -118,6 +121,8 @@ export default function LoginPage() {
         // Redirect based on role
         if (data.user.role === "evaluator") {
           router.push("/evaluator");
+        } else if (data.user.role === "master") {
+          router.push("/master");
         } else if (data.user.role === "admin") {
           router.push("/dashboard");
         } else {

@@ -19,7 +19,7 @@ def super_admin_required(fn):
     return wrapper
 
 
-def staff_required(fn):
+def master_or_admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if request.method == 'OPTIONS':
@@ -28,8 +28,8 @@ def staff_required(fn):
         verify_jwt_in_request()
         user_id = int(get_jwt_identity())
         user = User.query.get(user_id)
-        if not user or user.role not in ('staff', 'admin'):
-            return jsonify({"detail": "Staff access required"}), 403
+        if not user or user.role not in ('master', 'admin'):
+            return jsonify({"detail": "Master or admin access required"}), 403
         return fn(*args, **kwargs)
     return wrapper
 
@@ -40,5 +40,16 @@ def evaluator_required(fn):
         user = User.query.get(int(get_jwt_identity()))
         if not user or user.role != 'evaluator':
             return jsonify({'detail': 'Evaluator access required.'}), 403
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def master_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        verify_jwt_in_request()
+        user = User.query.get(int(get_jwt_identity()))
+        if not user or user.role != 'master':
+            return jsonify({'detail': 'Master access required.'}), 403
         return fn(*args, **kwargs)
     return wrapper

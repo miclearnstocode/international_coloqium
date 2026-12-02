@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  FaCalendarAlt, FaCheck, FaChevronLeft, FaChevronRight, FaHome, FaPencilAlt,
+  FaArrowRight, FaCalendarAlt, FaCheckCircle, FaChevronDown, FaClipboardList, FaEnvelope, FaLock, FaUserPlus, FaCheck, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash, FaHome, FaPencilAlt,
   FaPlus, FaRegEnvelope, FaSave, FaSearch, FaStar, FaTimes, FaTrash,
   FaUser, FaUsers, FaUserShield,
 } from "react-icons/fa";
@@ -12,42 +12,53 @@ import { AdminHeader } from "@/app/admin/admin-components/AdminHeader";
 import LoadingIndicator from "@/app/components/LoadingIndicator";
 import { apiFetch } from "../../lib/api";
 
-type Role = "user" | "staff" | "admin" | "evaluator";
+type Role = "user" | "master" | "admin" | "evaluator";
 
 interface UserRow {
   id: number;
   full_name: string;
   email: string;
-  role: Role;
+  role: string;
   created_at: string | null;
   is_self: boolean;
+  track_id: number | null;
 }
 
-interface Stats {
-  total: number;
-  admin: number;
-  staff: number;
-  evaluator: number;
-  user: number;
+interface TrackOption {
+  track_id: number;
+  track_name: string;
 }
 
 const roleStyles = {
   admin: { badge: "bg-violet-100 text-violet-800", avatar: "bg-violet-100 text-violet-700", icon: FaStar, label: "Admin" },
-  staff: { badge: "bg-cyan-100 text-cyan-900", avatar: "bg-cyan-100 text-cyan-800", icon: FaUser, label: "Staff" },
+  master: { badge: "bg-cyan-100 text-cyan-900", avatar: "bg-cyan-100 text-cyan-800", icon: FaUser, label: "Master" },
   evaluator: { badge: "bg-green-100 text-green-800", avatar: "bg-blue-100 text-blue-700", icon: FaUser, label: "Evaluator" },
   user: { badge: "bg-slate-100 text-slate-700", avatar: "bg-green-100 text-green-800", icon: FaUser, label: "User" },
 };
 
+function isKnownRole(role: string): role is Role {
+  return Object.hasOwn(roleStyles, role);
+}
+
+function getRoleStyle(role: string) {
+  if (isKnownRole(role)) return roleStyles[role];
+  return { badge: "bg-slate-100 text-slate-700", avatar: "bg-slate-100 text-slate-600", icon: FaUser, label: role.trim() || "Unknown role" };
+}
+
 const roles = [
-  ["all", "All"], ["admin", "Admins"], ["staff", "Staff"],
+  ["all", "All"], ["admin", "Admins"], ["master", "Master"],
   ["evaluator", "Evaluators"], ["user", "Users"],
 ] as const;
 const pageSize = 10;
+const evaluatorField = "h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-4 text-sm font-normal text-slate-900 shadow-xs placeholder:text-slate-500 focus-visible:border-blue-500 focus-visible:outline-2 focus-visible:outline-blue-500/25";
 const paginationButton = "grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:bg-blue-50 disabled:opacity-45";
 
 export default function UsersAndRolesPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [stats, setStats] = useState<Stats>({ total: 0, admin: 0, staff: 0, evaluator: 0, user: 0 });
+  const stats = { total: users.length, admin: 0, master: 0, evaluator: 0, user: 0 };
+  for (const { role } of users) {
+    if (isKnownRole(role)) stats[role] += 1;
+  }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -55,7 +66,8 @@ export default function UsersAndRolesPage() {
   const [page, setPage] = useState(1);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
-  const [editRole, setEditRole] = useState<Role>("user");
+  const [editRole, setEditRole] = useState<Role | "">("user");
+  const [editTrack, setEditTrack] = useState("");
   const [savingId, setSavingId] = useState<number | null>(null);
 
   const deleteDialog = useRef<HTMLDialogElement>(null);
@@ -75,6 +87,16 @@ export default function UsersAndRolesPage() {
 
   const [showEvaluatorForm, setShowEvaluatorForm] = useState(false);
   const [creatingEvaluator, setCreatingEvaluator] = useState(false);
+  const [tracks, setTracks] = useState<TrackOption[]>([]);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const passwordChecks = [
+    { label: "At least 8 characters", met: Array.from(password).length >= 8 },
+    { label: "An uppercase letter", met: /[A-Z]/.test(password) },
+    { label: "A number", met: /[0-9]/.test(password) },
+    { label: "At most 72 UTF-8 bytes", met: new TextEncoder().encode(password).length <= 72 },
+  ];
+  const passwordMeetsRequirements = passwordChecks.every(({ met }) => met);
   const [createError, setCreateError] = useState("");
   const [createMessage, setCreateMessage] = useState("");
 
@@ -91,7 +113,7 @@ export default function UsersAndRolesPage() {
       const data = await res.json();
       if (!signal?.aborted) {
         setUsers(data.users || []);
-        setStats(data.stats || { total: 0, admin: 0, staff: 0, evaluator: 0, user: 0 });
+        setTracks(data.tracks || []);
       }
     } catch (err) {
       if (!signal?.aborted) setError(err instanceof Error ? err.message : "Failed to load users");
@@ -116,6 +138,7 @@ export default function UsersAndRolesPage() {
 
   const createEvaluator = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (creatingEvaluator || !passwordMeetsRequirements) return;
     const fields = new FormData(event.currentTarget);
     setCreatingEvaluator(true);
     setCreateError("");
@@ -123,11 +146,13 @@ export default function UsersAndRolesPage() {
     try {
       const res = await apiFetch("/api/admin/users/evaluators", {
         method: "POST",
-        body: JSON.stringify(Object.fromEntries(fields)),
+        body: JSON.stringify({ ...Object.fromEntries(fields), track_id: Number(fields.get("track_id")) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || "Could not create evaluator account.");
       setShowEvaluatorForm(false);
+      setPassword("");
+      setShowPassword(false);
       setCreateMessage("Evaluator account created. They can now sign in.");
       await refreshUsers();
     } catch (err) {
@@ -157,7 +182,8 @@ export default function UsersAndRolesPage() {
   const startEdit = (user: UserRow) => {
     setEditingId(user.id);
     setEditName(user.full_name);
-    setEditRole(user.role);
+    setEditRole(isKnownRole(user.role) ? user.role : "");
+    setEditTrack(user.track_id?.toString() ?? "");
   };
 
   const cancelEdit = () => {
@@ -166,6 +192,7 @@ export default function UsersAndRolesPage() {
   };
 
   const saveEdit = async (id: number) => {
+    if (!editRole) return;
     setSavingId(id);
     try {
       const res = await apiFetch(`/api/admin/users/${id}`, {
@@ -174,7 +201,11 @@ export default function UsersAndRolesPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token()}`,
         },
-        body: JSON.stringify({ full_name: editName, role: editRole }),
+        body: JSON.stringify({
+          full_name: editName,
+          role: editRole,
+          ...(editRole === "evaluator" ? { track_id: Number(editTrack) } : {}),
+        }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -184,7 +215,6 @@ export default function UsersAndRolesPage() {
       setUsers((prev) =>
         prev.map((u) => (u.id === id ? { ...u, ...data.user, is_self: u.is_self } : u))
       );
-      // Refresh stats
       void refreshUsers();
       setEditingId(null);
     } catch (err) {
@@ -249,7 +279,13 @@ export default function UsersAndRolesPage() {
 
           <button
             type="button"
-            onClick={() => { setShowEvaluatorForm(!showEvaluatorForm); setCreateError(""); setCreateMessage(""); }}
+            onClick={() => {
+              setShowEvaluatorForm(!showEvaluatorForm);
+              setCreateError("");
+              setCreateMessage("");
+              setPassword("");
+              setShowPassword(false);
+            }}
             disabled={creatingEvaluator}
             aria-expanded={showEvaluatorForm}
             className="mb-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
@@ -258,24 +294,88 @@ export default function UsersAndRolesPage() {
           </button>
           {createMessage && <p role="status" className="mb-4 text-sm text-green-800">{createMessage}</p>}
           {showEvaluatorForm && (
-            <form onSubmit={createEvaluator} className="mb-6 rounded-xl border border-zinc-200 bg-white p-5">
-              <div className="grid gap-4 md:grid-cols-3">
-                <label className="grid gap-1 text-sm font-medium">
-                  Full name
-                  <input name="full_name" required maxLength={100} autoComplete="off" className="rounded border border-zinc-300 px-3 py-2" />
+            <form onSubmit={createEvaluator} aria-labelledby="create-evaluator-title"
+              className="relative isolate mb-6 overflow-hidden rounded-[1.75rem] border border-blue-100 bg-linear-to-br from-white via-[#f9fbff] to-white p-5 shadow-lg shadow-blue-100/70 sm:p-8">
+              <div aria-hidden className="pointer-events-none absolute -right-32 -bottom-32 -z-10 h-56 w-[30rem] -rotate-12 rounded-[50%] bg-blue-100/60">
+                <div className="absolute -right-8 -bottom-4 h-56 w-80 rounded-[50%] bg-blue-300/40" />
+                <div className="absolute -right-12 -bottom-9 h-56 w-64 rounded-[50%] bg-blue-400/35" />
+              </div>
+              <header className="relative flex items-center gap-4 overflow-hidden border-b border-blue-100 pb-6 sm:gap-6">
+                <div className="grid size-14 shrink-0 place-items-center rounded-full bg-linear-to-br from-blue-100 to-blue-200 text-2xl text-blue-600 sm:size-20 sm:text-3xl">
+                  <FaUserPlus aria-hidden />
+                </div>
+                <div className="relative z-10 lg:pr-36">
+                  <h2 id="create-evaluator-title" className="text-2xl font-bold tracking-tight text-[#142044] sm:text-3xl">Create an Account</h2>
+                  <p className="mt-1 text-sm text-slate-600 sm:text-base">Enter the evaluator’s details and choose their scientific track.</p>
+                </div>
+                <div aria-hidden className="pointer-events-none absolute right-4 bottom-[-1.5rem] hidden h-32 w-36 lg:block">
+                  <div className="absolute inset-0 -rotate-12 rounded-[45%] bg-blue-100/70" />
+                  <div className="absolute right-6 bottom-2 grid h-29 w-22 rotate-12 content-start gap-2 rounded-xl border-2 border-blue-300 bg-white p-3 shadow-md shadow-blue-200/80">
+                    <span className="grid size-9 place-items-center rounded-full bg-linear-to-br from-blue-400 to-blue-700 text-white"><FaUser /></span>
+                    <span className="h-1.5 rounded-full bg-blue-200" />
+                    <span className="h-1.5 w-4/5 rounded-full bg-blue-100" />
+                    <span className="h-1.5 w-3/5 rounded-full bg-blue-100" />
+                  </div>
+                  <span className="absolute right-2 bottom-7 grid size-10 place-items-center rounded-full bg-linear-to-br from-sky-400 to-blue-700 text-white shadow-md"><FaPlus /></span>
+                </div>
+              </header>
+              <div className="mt-6 grid gap-5 lg:grid-cols-3 xl:gap-x-8">
+                <label className="grid min-w-0 gap-2 text-sm font-semibold">
+                  <span className="flex items-center gap-2"><FaUser aria-hidden className="text-blue-600" />Full name</span>
+                  <input name="full_name" required maxLength={100} autoComplete="off" placeholder="Enter full name" className={evaluatorField} />
                 </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  Email
-                  <input name="email" type="email" required maxLength={100} autoComplete="off" className="rounded border border-zinc-300 px-3 py-2" />
+                <label className="grid min-w-0 gap-2 text-sm font-semibold">
+                  <span className="flex items-center gap-2"><FaEnvelope aria-hidden className="text-blue-600" />Email</span>
+                  <input name="email" type="email" required maxLength={100} autoComplete="off" placeholder="Enter email address" className={evaluatorField} />
                 </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  Password
-                  <input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className="rounded border border-zinc-300 px-3 py-2" />
+                <label className="grid min-w-0 gap-2 text-sm font-semibold">
+                  <span className="flex items-center gap-2"><FaClipboardList aria-hidden className="text-blue-600" />Assigned scientific track</span>
+                  <span className="relative">
+                    <select name="track_id" required defaultValue="" disabled={!tracks.length}
+                      className={evaluatorField + " appearance-none truncate pr-10 disabled:bg-slate-50"}>
+                      <option value="">{loading ? "Loading tracks…" : tracks.length ? "Choose a track" : "No tracks available"}</option>
+                      {tracks.map((track) => <option key={track.track_id} value={track.track_id}>{track.track_name}</option>)}
+                    </select>
+                    <FaChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-4 size-3 -translate-y-1/2 text-blue-950" />
+                  </span>
                 </label>
+                <div className="grid min-w-0 gap-2 lg:col-span-3">
+                  <label htmlFor="evaluator-password" className="flex items-center gap-2 text-sm font-semibold">
+                    <FaLock aria-hidden className="text-blue-600" />Password
+                  </label>
+                  <div className="relative">
+                    <input id="evaluator-password" name="password" type={showPassword ? "text" : "password"}
+                      required autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Create a password" aria-describedby="evaluator-password-checks" className={evaluatorField + " pr-12"} />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute inset-y-0 right-1 grid w-10 place-items-center rounded-lg text-slate-500 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600">
+                      {showPassword ? <FaEye aria-hidden /> : <FaEyeSlash aria-hidden />}
+                    </button>
+                  </div>
+                  <div id="evaluator-password-checks" className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-[#eaf0fd] px-4 py-3 text-sm">
+                    <p className="flex items-center gap-2 font-semibold text-cyan-950">
+                      <FaUserShield aria-hidden className="text-cyan-600" />
+                      <span role="status">{passwordMeetsRequirements ? "Password meets requirements" : "Password requirements"}</span>
+                    </p>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs sm:text-sm">
+                      {passwordChecks.map(({ label, met }) => (
+                        <li key={label} className={"flex items-center gap-1.5 sm:border-l sm:border-blue-200 sm:pl-4 " + (met ? "text-green-800" : "text-slate-600")}>
+                          <span className="sr-only">{met ? "Met: " : "Pending: "}</span>
+                          <FaCheckCircle aria-hidden className={met ? "text-green-700" : "text-slate-400"} />
+                          {label}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               </div>
               {createError && <p role="alert" className="mt-3 text-sm text-red-700">{createError}</p>}
-              <button disabled={creatingEvaluator} className="mt-4 rounded-lg bg-[#28650C] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+              <button type="submit" disabled={creatingEvaluator || !tracks.length || !passwordMeetsRequirements}
+                className="mt-6 inline-flex min-h-12 items-center gap-3 rounded-2xl bg-linear-to-br from-[#2885ff] via-[#175de9] to-[#3a4ddd] px-5 text-sm font-semibold text-white shadow-md shadow-blue-200 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60 sm:px-7">
+                <FaUserPlus aria-hidden />
                 {creatingEvaluator ? "Creating account…" : "Create account"}
+                <FaArrowRight aria-hidden />
               </button>
             </form>
           )}
@@ -283,7 +383,7 @@ export default function UsersAndRolesPage() {
           <div aria-label="Account totals" aria-busy={loading} className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             <StatCard label="Total Users" value={stats.total} loading={loading} icon={FaUsers} color="bg-blue-100 text-blue-700" />
             <StatCard label="Admins" value={stats.admin} loading={loading} icon={FaUserShield} color="bg-violet-100 text-violet-700" />
-            <StatCard label="Staff" value={stats.staff} loading={loading} icon={FaUser} color="bg-cyan-100 text-cyan-800" />
+            <StatCard label="Master" value={stats.master} loading={loading} icon={FaUser} color="bg-cyan-100 text-cyan-800" />
             <StatCard label="Evaluators" value={stats.evaluator} loading={loading} icon={FaCheck} color="bg-green-100 text-green-700" />
             <StatCard label="Regular Users" value={stats.user} loading={loading} icon={FaUsers} color="bg-orange-100 text-orange-700" />
           </div>
@@ -359,7 +459,7 @@ export default function UsersAndRolesPage() {
                               />
                             ) : (
                               <div className="flex items-center gap-3">
-                                <span aria-hidden className={"grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold uppercase " + roleStyles[user.role].avatar}>
+                                <span aria-hidden className={"grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold uppercase " + getRoleStyle(user.role).avatar}>
                                   {user.full_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("") || "?"}
                                 </span>
                                 <span className="font-medium">{user.full_name}</span>
@@ -383,20 +483,40 @@ export default function UsersAndRolesPage() {
                           {/* Role */}
                           <td className="px-6 py-3">
                             {isEditing ? (
-                              <select
-                                aria-label="Role"
-                                value={editRole}
-                                onChange={(e) => setEditRole(e.target.value as Role)}
-                                disabled={user.is_self}
-                                className="px-2 py-1 border border-gray-300 rounded text-sm bg-white disabled:bg-gray-100"
-                              >
-                                <option value="user">User</option>
-                                <option value="staff">Staff</option>
-                                <option value="evaluator">Evaluator</option>
-                                <option value="admin">Admin</option>
-                              </select>
+                              <div className="grid gap-2">
+                                <select
+                                  aria-label="Role"
+                                  value={editRole}
+                                  onChange={(e) => setEditRole(e.target.value as Role | "")}
+                                  disabled={user.is_self}
+                                  className="px-2 py-1 border border-gray-300 rounded text-sm bg-white disabled:bg-gray-100"
+                                >
+                                  <option value="" disabled>Choose a valid role</option>
+                                  <option value="user">User</option>
+                                  <option value="master">Master</option>
+                                  <option value="evaluator">Evaluator</option>
+                                  <option value="admin">Admin</option>
+                                </select>
+                                {editRole === "evaluator" && (
+                                  <select aria-label="Assigned scientific track" value={editTrack}
+                                    onChange={(event) => setEditTrack(event.target.value)}
+                                    className="w-full max-w-64 rounded border border-gray-300 bg-white px-2 py-1 text-sm">
+                                    <option value="">{tracks.length ? "Choose a track" : "No tracks available"}</option>
+                                    {tracks.map((track) => (
+                                      <option key={track.track_id} value={track.track_id}>{track.track_name}</option>
+                                    ))}
+                                  </select>
+                                )}
+                              </div>
                             ) : (
-                              <RoleBadge role={user.role} />
+                              <>
+                                <RoleBadge role={user.role} />
+                                {user.role === "evaluator" && (
+                                  <p className="mt-1 text-xs text-slate-600">
+                                    {tracks.find((track) => track.track_id === user.track_id)?.track_name ?? "No track assigned"}
+                                  </p>
+                                )}
+                              </>
                             )}
                           </td>
 
@@ -417,7 +537,7 @@ export default function UsersAndRolesPage() {
                                 <>
                                   <button
                                     onClick={() => saveEdit(user.id)}
-                                    disabled={savingId === user.id}
+                                    disabled={savingId === user.id || !editRole || (editRole === "evaluator" && !editTrack)}
                                     className="p-2 rounded bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50"
                                     title="Save"
                                   >
@@ -535,8 +655,8 @@ export default function UsersAndRolesPage() {
   );
 }
 
-function RoleBadge({ role }: { role: Role }) {
-  const { badge, icon: Icon, label } = roleStyles[role];
+function RoleBadge({ role }: { role: string }) {
+  const { badge, icon: Icon, label } = getRoleStyle(role);
   return (
     <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " + badge}>
       <Icon aria-hidden /> {label}

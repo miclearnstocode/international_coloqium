@@ -10,7 +10,7 @@ from werkzeug.utils import secure_filename
 from google_drive import extract_file_id, set_drive_file_trashed, upload_file_to_drive, trash_file_from_drive
 from models import db, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractSubmission, AbstractSubmissionRequest, SUC, Track
 from utils.pdf import generate_abstract_pdf
-from utils.decorators import staff_required
+from utils.decorators import master_or_admin_required, super_admin_required
 
 submissions_bp = Blueprint('submissions', __name__)
 
@@ -464,7 +464,7 @@ def preview_abstract():
 
 
 @submissions_bp.route('/api/staff/submissions', methods=['GET', 'OPTIONS'])
-@staff_required
+@master_or_admin_required
 def get_all_submissions():
     if request.method == 'OPTIONS':
         return jsonify({})
@@ -501,7 +501,7 @@ def get_all_submissions():
         return jsonify({"detail": str(e)}), 500
 
 @submissions_bp.route('/api/staff/submissions/<int:submission_id>/status', methods=['PUT', 'OPTIONS'])
-@staff_required
+@super_admin_required
 def update_submission_status(submission_id):
     if request.method == 'OPTIONS':
         return jsonify({})

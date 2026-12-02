@@ -69,7 +69,7 @@ class CenteredGroupHeading(Flowable):
             baseline -= self.leading
 
 
-def generate_evaluator_report_pdf(submissions, status, track, specific_track):
+def generate_evaluator_report_pdf(submissions, status, track, specific_track, *, title="Evaluator Submissions Report"):
     buffer = BytesIO()
     document = SimpleDocTemplate(
         buffer,
@@ -78,7 +78,7 @@ def generate_evaluator_report_pdf(submissions, status, track, specific_track):
         leftMargin=12 * mm,
         topMargin=12 * mm,
         bottomMargin=12 * mm,
-        title="Evaluator Submissions Report",
+        title=title,
     )
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
@@ -116,7 +116,7 @@ def generate_evaluator_report_pdf(submissions, status, track, specific_track):
         "Sub-track: " + (specific_track or "All sub-tracks"),
     ))
     story = [
-        Paragraph("Evaluator Submissions Report", title_style),
+        Paragraph(title, title_style),
         Paragraph(escape(criteria), criteria_style),
         Spacer(1, 6 * mm),
     ]

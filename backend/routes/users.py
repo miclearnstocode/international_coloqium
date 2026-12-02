@@ -1,9 +1,10 @@
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity
+import re
 import traceback
 from sqlalchemy.exc import IntegrityError
 from .auth import bcrypt
-from models import db, User
+from models import db, EvaluatorAssignment, Track, User
 from utils.decorators import super_admin_required
 
 users_bp = Blueprint('users', __name__)
@@ -19,25 +20,38 @@ def list_users():
         current_user_id = int(get_jwt_identity())
 
         users = User.query.order_by(User.created_at.desc()).all()
+        tracks = Track.query.order_by(Track.track_no).all()
+        assignments = dict(db.session.query(EvaluatorAssignment.user_id, EvaluatorAssignment.track_id).all())
         result = []
         for u in users:
             data = u.to_dict()
             data['is_self'] = (u.id == current_user_id)  # flag so frontend can disable self-actions
+            data['track_id'] = assignments.get(u.id) if u.role == 'evaluator' else None
             result.append(data)
 
         # Aggregate stats for the dashboard header
         stats = {
             "total": len(users),
             "admin": sum(1 for u in users if u.role == 'admin'),
-            "staff": sum(1 for u in users if u.role == 'staff'),
+            "master": sum(1 for u in users if u.role == 'master'),
             "evaluator": sum(1 for u in users if u.role == 'evaluator'),
             "user": sum(1 for u in users if u.role == 'user'),
         }
 
-        return jsonify({"users": result, "stats": stats}), 200
+        return jsonify({
+            "users": result,
+            "stats": stats,
+            "tracks": [{"track_id": track.track_id, "track_name": track.track_name} for track in tracks],
+        }), 200
     except Exception as e:
         traceback.print_exc()
         return jsonify({"detail": str(e)}), 500
+
+
+def find_track(track_id):
+    if type(track_id) is int and 0 < track_id <= 2147483647:
+        return db.session.get(Track, track_id)
+    return None
 
 
 @users_bp.post('/api/admin/users/evaluators')
@@ -59,6 +73,13 @@ def create_evaluator():
     if len(password) < 8 or len(password.encode('utf-8')) > 72:
         return jsonify({'detail': 'Use a password with at least 8 characters and at most 72 bytes.'}), 400
 
+    if not re.search(r'[A-Z]', password) or not re.search(r'[0-9]', password):
+        return jsonify({'detail': 'Include an uppercase letter and a number in the password.'}), 400
+
+    track_id = data.get('track_id')
+    if find_track(track_id) is None:
+        return jsonify({'detail': 'Choose an available scientific track.'}), 400
+
     if User.query.filter_by(email=email).first():
         return jsonify({'detail': 'Email already registered.'}), 409
 
@@ -70,26 +91,28 @@ def create_evaluator():
     )
     db.session.add(evaluator)
     try:
+        db.session.flush()
+        db.session.add(EvaluatorAssignment(user_id=evaluator.id, track_id=track_id))
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         if User.query.filter_by(email=email).first():
             return jsonify({'detail': 'Email already registered.'}), 409
         raise
-    return jsonify({'user': evaluator.to_dict()}), 201
+    return jsonify({'user': {**evaluator.to_dict(), 'track_id': track_id}}), 201
 
 
 @users_bp.route('/api/admin/users/<int:user_id>', methods=['PUT', 'OPTIONS'])
 @super_admin_required
 def update_user(user_id):
-    """Update a user's role or full name."""
+    """Update a user's role, full name, or evaluator track."""
     if request.method == 'OPTIONS':
         return jsonify({})
     try:
         current_user_id = int(get_jwt_identity())
         data = request.get_json() or {}
 
-        user = User.query.get(user_id)
+        user = db.session.get(User, user_id, with_for_update=True)
         if not user:
             return jsonify({"detail": "User not found"}), 404
 
@@ -101,17 +124,38 @@ def update_user(user_id):
             return jsonify({"detail": "You cannot change your own role"}), 400
 
         if new_role is not None:
-            if new_role not in ('user', 'staff', 'admin', 'evaluator'):
+            if new_role not in ('user', 'master', 'admin', 'evaluator'):
                 return jsonify({"detail": "Invalid role"}), 400
-            user.role = new_role
+        if new_name is not None and (not isinstance(new_name, str) or not new_name.strip()):
+            return jsonify({"detail": "Full name cannot be empty"}), 400
 
+        role = new_role or user.role
+        assignment = None
+        if user.role == 'evaluator' or role == 'evaluator':
+            assignment = EvaluatorAssignment.query.filter_by(user_id=user.id).one_or_none()
+
+        if role == 'evaluator' and ('track_id' in data or user.role != 'evaluator'):
+            track = find_track(data.get('track_id'))
+            if track is None:
+                return jsonify({'detail': 'Choose an available scientific track.'}), 400
+            if assignment is None:
+                assignment = EvaluatorAssignment(user_id=user.id, track_id=track.track_id)
+                db.session.add(assignment)
+            else:
+                assignment.track_id = track.track_id
+        elif role != 'evaluator' and assignment is not None:
+            db.session.delete(assignment)
+            assignment = None
+
+        user.role = role
         if new_name is not None:
-            if not new_name.strip():
-                return jsonify({"detail": "Full name cannot be empty"}), 400
             user.full_name = new_name.strip()
-
+        track_id = assignment.track_id if assignment else None
         db.session.commit()
-        return jsonify({"message": "User updated successfully", "user": user.to_dict()}), 200
+        return jsonify({
+            "message": "User updated successfully",
+            "user": {**user.to_dict(), "track_id": track_id},
+        }), 200
     except Exception as e:
         db.session.rollback()
         traceback.print_exc()

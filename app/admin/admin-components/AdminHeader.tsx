@@ -57,8 +57,8 @@ export const AdminHeader = () => {
   const roleLabel =
     user?.role === "admin"
       ? "System Administrator"
-      : user?.role === "staff"
-        ? "Staff"
+      : user?.role === "master"
+        ? "Master"
         : "User";
 
   return (
