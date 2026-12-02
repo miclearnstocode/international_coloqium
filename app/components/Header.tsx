@@ -19,7 +19,8 @@ const navItems = [
   { label: "Hotel & Mapping", href: "/hotel-mapping" },
   { label: "Contact Us", href: "/contact-us" },
 ];
-const loginButtonClass = "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B2A4A] font-semibold text-white shadow-sm transition-colors hover:bg-[#163F59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B2A4A]";
+const loginButtonClass = "group inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-[#0B2A4A] py-1 pl-3.5 pr-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#163F59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B2A4A]";
+const loginIconClass = "grid size-7 shrink-0 place-items-center rounded-full bg-white/10 text-[#F0C674] transition-colors group-hover:bg-white/20";
 
 export default function Header({ showNavigation = true }: { showNavigation?: boolean }) {
   const pathname = usePathname();
@@ -91,7 +92,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
       }`}
     >
       <HeaderContent
-        className={`mx-auto flex w-full items-center ${showNavigation ? "max-w-350 justify-center" : "max-w-7xl flex-wrap justify-between gap-y-2 px-4 sm:px-6"}`}
+        className={`mx-auto flex w-full items-center ${showNavigation ? "max-w-350 justify-center min-[1700px]:max-w-[100rem]" : "max-w-7xl flex-wrap justify-between gap-y-2 px-4 sm:px-6"}`}
         style={{
           paddingInline: showNavigation ? "clamp(1rem, 2vw, 2rem)" : undefined,
           paddingBlock: "clamp(0.6rem, 0.7vw, 0.85rem)",
@@ -168,9 +169,11 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                   </button>
                 </div>
               ) : (
-                <Link href="/login" className={loginButtonClass + " ml-1 px-3 py-2 text-xs"}>
-                  <FiLogIn aria-hidden className="size-3.5" />
+                <Link href="/login" className={loginButtonClass + " ml-4 min-h-10 2xl:ml-16 min-[1700px]:ml-40"}>
                   Login
+                  <span aria-hidden="true" className={loginIconClass}>
+                    <FiLogIn className="size-3.5" />
+                  </span>
                 </Link>
               )}
             </div>
@@ -301,10 +304,12 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
                     href="/login"
                     tabIndex={menuOpen ? 0 : -1}
                     onClick={() => setMenuOpen(false)}
-                    className={loginButtonClass + " min-h-10 px-4 text-sm"}
+                    className={loginButtonClass + " min-h-11"}
                   >
-                    <FiLogIn aria-hidden className="size-4" />
                     Login
+                    <span aria-hidden="true" className={loginIconClass}>
+                      <FiLogIn className="size-3.5" />
+                    </span>
                   </Link>
                 </li>
               )}
