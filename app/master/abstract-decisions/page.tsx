@@ -43,16 +43,16 @@ const filters = [
 type Filter = typeof filters[number][0];
 
 const pageSize = 4;
-const controlClass = "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-blue-300 bg-white px-4 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50 disabled:opacity-50";
-const viewClass = "inline-flex min-h-10 min-w-24 items-center justify-center rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800";
+const controlClass = "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#4FC3F7]/55 bg-[#FFFFFF] px-4 text-sm font-semibold text-[#0B2A4A] shadow-sm hover:bg-[#4FC3F7]/10 disabled:opacity-50";
+const viewClass = "inline-flex min-h-10 min-w-24 items-center justify-center rounded-xl bg-[#0B2A4A] px-4 text-sm font-semibold text-[#FFFFFF] hover:bg-[#0A2540]";
 const cellClass = "px-5 py-3.5 align-top";
-const noteClass = "mt-1.5 block text-sm font-normal leading-snug text-[#52658e]";
+const noteClass = "mt-1.5 block text-sm font-normal leading-snug text-[#0A2540]/75";
 const badgeColors = {
-  neutral: "bg-slate-200/80 text-slate-700",
-  blue: "bg-blue-100 text-blue-900",
-  green: "bg-emerald-100 text-emerald-900",
-  amber: "bg-amber-100 text-amber-900",
-  red: "bg-red-100 text-red-800",
+  neutral: "bg-[#F5F6FA] text-[#0A2540]/85",
+  blue: "bg-[#4FC3F7]/20 text-[#0A2540]",
+  green: "bg-[#76B947]/22 text-[#1b5e20]",
+  amber: "bg-[#F0C674]/30 text-[#0A2540]",
+  red: "bg-[#0B2A4A]/14 text-[#0B2A4A]",
 };
 
 function Badge({ tone, icon: Icon, children }: {
@@ -116,10 +116,10 @@ export default function AbstractDecisionsPage() {
   const reviewingPayment = decisions.find((row) => row.id === paymentId);
   const proofCount = decisions.filter((row) => paymentStatus(row) === "proof").length;
   const counts = [
-    { label: "Total", value: decisions.length, icon: FiLayers, card: "border-blue-100 bg-blue-50/80", circle: "bg-blue-600", wave: "bg-blue-100/80" },
-    { label: "Under review", value: decisions.filter((row) => row.status === "pending").length, icon: FiEdit2, card: "border-emerald-100 bg-emerald-50/80", circle: "bg-emerald-600", wave: "bg-emerald-100/80" },
-    { label: "Awaiting payment", value: decisions.filter((row) => paymentStatus(row) === "awaiting").length, icon: FiClock, card: "border-amber-100 bg-amber-50/60", circle: "bg-amber-500", wave: "bg-amber-100/70" },
-    { label: "Proof to verify", value: proofCount, icon: FiShield, card: "border-emerald-100 bg-emerald-50/80", circle: "bg-emerald-600", wave: "bg-emerald-100/80" },
+    { label: "Total", value: decisions.length, icon: FiLayers, card: "border-[#4FC3F7]/23 bg-[#4FC3F7]/9", circle: "bg-[#0B2A4A] text-[#FFFFFF]", wave: "bg-[#4FC3F7]/16" },
+    { label: "Under review", value: decisions.filter((row) => row.status === "pending").length, icon: FiEdit2, card: "border-[#76B947]/22 bg-[#76B947]/9", circle: "bg-[#1b5e20] text-[#FFFFFF]", wave: "bg-[#76B947]/16" },
+    { label: "Awaiting payment", value: decisions.filter((row) => paymentStatus(row) === "awaiting").length, icon: FiClock, card: "border-[#D5A54D]/25 bg-[#F0C674]/12", circle: "bg-[#F0C674] text-[#0A2540]", wave: "bg-[#F0C674]/24" },
+    { label: "Proof to verify", value: proofCount, icon: FiShield, card: "border-[#76B947]/22 bg-[#76B947]/9", circle: "bg-[#1b5e20] text-[#FFFFFF]", wave: "bg-[#76B947]/16" },
   ];
   const query = search.trim().toLowerCase();
   const matching = decisions.filter((row) => {
@@ -137,15 +137,15 @@ export default function AbstractDecisionsPage() {
   const pageLinks = Array.from({ length: Math.min(3, pageCount) }, (_, index) => firstPageLink + index);
 
   return (
-    <section className="rounded-2xl border border-[#0A2540]/10 bg-white p-4 shadow-sm sm:p-6">
+    <section className="rounded-2xl border border-[#0A2540]/10 bg-[#FFFFFF] p-4 shadow-sm sm:p-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="grid size-14 shrink-0 place-items-center rounded-full bg-blue-100/80 text-blue-700 sm:size-17">
+          <div className="grid size-14 shrink-0 place-items-center rounded-full bg-[#4FC3F7]/16 text-[#0B2A4A] sm:size-17">
             <FiFileText aria-hidden className="size-7 sm:size-8" />
           </div>
           <div>
             <h2 className="text-2xl leading-tight font-bold tracking-tight sm:text-3xl">Abstract Decisions</h2>
-            <p className="mt-1 text-sm text-[#52658e] sm:text-base">View evaluator decisions and review submitted proofs of payment.</p>
+            <p className="mt-1 text-sm text-[#0A2540]/75 sm:text-base">View evaluator decisions and review submitted proofs of payment.</p>
           </div>
         </div>
         <button
@@ -162,18 +162,18 @@ export default function AbstractDecisionsPage() {
         {counts.map(({ label, value, icon: Icon, card, circle, wave }) => (
           <div key={label} className={"relative isolate flex min-h-24 items-center gap-4 overflow-hidden rounded-2xl border px-4 py-3 xl:px-5 " + card}>
             <span aria-hidden className={"pointer-events-none absolute -right-8 -bottom-14 -z-10 h-24 w-44 -rotate-18 rounded-[50%] " + wave} />
-            <span className={"grid size-12 shrink-0 place-items-center rounded-full text-white sm:size-13 " + circle}>
+            <span className={"grid size-12 shrink-0 place-items-center rounded-full sm:size-13 " + circle}>
               <Icon aria-hidden className="size-6" />
             </span>
             <div>
-              <dt className="text-sm font-medium leading-tight text-[#31466e]">{label}</dt>
+              <dt className="text-sm font-medium leading-tight text-[#0B2A4A]">{label}</dt>
               <dd className="mt-1 text-3xl leading-none font-bold tracking-tight tabular-nums">{loading && !decisions.length ? "—" : value}</dd>
             </div>
           </div>
         ))}
       </dl>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-[#f3f7fd] p-1.5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#4FC3F7]/23 bg-[#F5F6FA] p-1.5">
         <div role="group" aria-label="Filter submissions" className="flex flex-wrap items-center gap-1">
           {filters.map(([value, label]) => (
             <button
@@ -182,13 +182,13 @@ export default function AbstractDecisionsPage() {
               aria-pressed={filter === value}
               onClick={() => { setFilter(value); setPage(1); }}
               className={"relative inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap xl:px-4 " + (filter === value
-                ? "bg-[#103b80] text-white shadow-sm"
-                : "text-[#102044] hover:bg-blue-100")}
+                ? "bg-[#0B2A4A] text-[#FFFFFF] shadow-sm"
+                : "text-[#0A2540] hover:bg-[#4FC3F7]/20")}
             >
-              {filter === value && <span aria-hidden className="absolute inset-x-3 -bottom-1.5 h-0.5 rounded-full bg-blue-700" />}
+              {filter === value && <span aria-hidden className="absolute inset-x-3 -bottom-1.5 h-0.5 rounded-full bg-[#0B2A4A]" />}
               {label}
               {value === "proof" && (
-                <span className={"rounded-full px-2 py-0.5 text-xs font-bold tabular-nums " + (filter === value ? "bg-white text-[#103b80]" : "bg-blue-100 text-blue-900")}>
+                <span className={"rounded-full px-2 py-0.5 text-xs font-bold tabular-nums " + (filter === value ? "bg-[#FFFFFF] text-[#0B2A4A]" : "bg-[#4FC3F7]/20 text-[#0A2540]")}>
                   {proofCount}
                 </span>
               )}
@@ -196,25 +196,25 @@ export default function AbstractDecisionsPage() {
           ))}
         </div>
         <div className="relative w-full sm:w-64">
-          <FiSearch aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-[#52658e]" />
+          <FiSearch aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-[#0A2540]/75" />
           <input
             type="search"
             aria-label="Search by title, author, or email"
             placeholder="Search title, author, email…"
             value={search}
             onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-            className="h-10 w-full rounded-xl border border-blue-100 bg-white pr-3 pl-10 text-sm placeholder:text-[#52658e]"
+            className="h-10 w-full rounded-xl border border-[#4FC3F7]/23 bg-[#FFFFFF] pr-3 pl-10 text-sm placeholder:text-[#0A2540]/75"
           />
         </div>
       </div>
 
-      {loading && <p role="status" className="px-3 py-3 text-sm text-slate-600">Loading submissions…</p>}
-      {error && <p role="alert" className="my-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {loading && <p role="status" className="px-3 py-3 text-sm text-[#0A2540]/75">Loading submissions…</p>}
+      {error && <p role="alert" className="my-3 rounded-lg bg-[#0B2A4A]/8 p-3 text-sm text-[#0B2A4A]">{error}</p>}
       {!error && (!loading || decisions.length > 0) && (
         <>
-          <div className="overflow-x-auto rounded-2xl border border-blue-100 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-[#4FC3F7]/23 bg-[#FFFFFF]">
             <table className="w-full min-w-[760px] table-fixed text-left text-sm leading-snug">
-              <thead className="border-b border-blue-100 bg-[#eaf1fc] text-sm text-[#102044]">
+              <thead className="border-b border-[#4FC3F7]/23 bg-[#4FC3F7]/14 text-sm text-[#0A2540]">
                 <tr>
                   <th scope="col" className="w-[36%] px-5 py-3.5 font-semibold">Abstract</th>
                   <th scope="col" className="w-[20%] px-5 py-3.5 font-semibold">Abstract status</th>
@@ -222,13 +222,13 @@ export default function AbstractDecisionsPage() {
                   <th scope="col" className="px-5 py-3.5 font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-blue-100/80">
+              <tbody className="divide-y divide-[#0B2A4A]/8">
                 {visible.map((row) => {
                   const payment = paymentStatus(row);
                   const review = row.payment_proof?.review;
                   const proofNeedsReview = payment === "proof";
                   return (
-                    <tr key={row.id} className="hover:bg-blue-50/30">
+                    <tr key={row.id} className="hover:bg-[#4FC3F7]/5">
                       <th scope="row" className={cellClass + " wrap-break-word text-base font-bold"}>
                         {row.research_title}
                         <span className={noteClass + " flex items-start gap-2"}>
@@ -281,16 +281,16 @@ export default function AbstractDecisionsPage() {
                   );
                 })}
                 {!visible.length && (
-                  <tr><td colSpan={4} className="px-3 py-5 text-slate-600">No submissions in this view.</td></tr>
+                  <tr><td colSpan={4} className="px-3 py-5 text-[#0A2540]/75">No submissions in this view.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1 text-sm text-[#52658e]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1 text-sm text-[#0A2540]/75">
             <p aria-live="polite">Showing {visible.length ? offset + 1 : 0}–{offset + visible.length} of {matching.length}</p>
             {pageCount > 1 && (
               <nav aria-label="Submission pages" className="flex items-center gap-2">
-                <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="rounded-xl border border-blue-100 px-3 py-2 hover:bg-blue-50 disabled:opacity-50">Prev</button>
+                <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="rounded-xl border border-[#4FC3F7]/23 px-3 py-2 hover:bg-[#4FC3F7]/10 disabled:opacity-50">Prev</button>
                 {pageLinks.map((number) => (
                   <button
                     type="button"
@@ -298,12 +298,12 @@ export default function AbstractDecisionsPage() {
                     aria-label={"Page " + number}
                     aria-current={currentPage === number ? "page" : undefined}
                     onClick={() => setPage(number)}
-                    className="grid size-8 place-items-center rounded-full hover:bg-blue-50 aria-[current=page]:bg-blue-700 aria-[current=page]:font-bold aria-[current=page]:text-white"
+                    className="grid size-8 place-items-center rounded-full hover:bg-[#4FC3F7]/10 aria-[current=page]:bg-[#0B2A4A] aria-[current=page]:font-bold aria-[current=page]:text-[#FFFFFF]"
                   >
                     {number}
                   </button>
                 ))}
-                <button type="button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} className="rounded-xl border border-blue-100 px-3 py-2 hover:bg-blue-50 disabled:opacity-50">Next</button>
+                <button type="button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} className="rounded-xl border border-[#4FC3F7]/23 px-3 py-2 hover:bg-[#4FC3F7]/10 disabled:opacity-50">Next</button>
               </nav>
             )}
           </div>
