@@ -1,9 +1,9 @@
 "use client";
 
-import Header from "../components/Header";
-import Footer from "../components/Footer";
+import AuthPortal, { authFieldClass } from "../components/AuthPortal";
+import FeedbackDialog from "../components/FeedbackDialog";
 import Link from "next/link";
-import { FaUserPlus, FaUser, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaCheckCircle, FaTimesCircle, FaSpinner, FaTimes } from "react-icons/fa";
+import { FaUserPlus, FaUser, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaCheckCircle, FaTimesCircle, FaSpinner } from "react-icons/fa";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "../lib/api";
@@ -38,6 +38,7 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isFormValid || loading || showSuccessModal) return;
     setLoading(true);
     setError("");
 
@@ -80,210 +81,102 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] font-sans text-[#0A2540] flex flex-col">
-      <Header />
-
-      {/* Success Modal */}
+    <AuthPortal scrollForm title="Create Account" description="Register to submit and manage your abstracts." icon={<FaUserPlus aria-hidden />}>
       {showSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowSuccessModal(false)} />
-          
-          {/* Modal */}
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 transform transition-all animate-in fade-in zoom-in duration-300">
-            <button 
-              onClick={() => setShowSuccessModal(false)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-zinc-600 transition-colors"
-            >
-              <FaTimes className="text-xl" />
-            </button>
-            
-            <div className="text-center">
-              {/* Success Icon */}
-              <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <FaCheckCircle className="text-green-500 text-4xl" />
-              </div>
-              
-              <h2 className="text-2xl font-bold text-[#0A2540] mb-3">
-                Registration Successful!
-              </h2>
-              
-              <p className="text-zinc-600 mb-6">
-                Welcome to the 3rd International Agri-Life & Bioresource Science Symposium!
-              </p>
-              
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-                <p className="text-sm text-blue-800">
-                  <span className="font-semibold">Hi {fullName.split(' ')[0]}!</span>
-                  <br />
-                  Your account has been created successfully. You will be redirected to the login page shortly.
-                </p>
-              </div>
-              
-              {/* Loading indicator for redirect */}
-              <div className="flex items-center justify-center gap-2 text-zinc-500 text-sm">
-                <FaSpinner className="animate-spin" />
-                Redirecting to login...
-              </div>
-            </div>
-          </div>
-        </div>
+        <FeedbackDialog
+          title="Registration successful"
+          message={`Your account is ready, ${fullName.trim().split(/\s+/)[0]}. Redirecting you to sign in…`}
+          onDismiss={() => setShowSuccessModal(false)}
+        />
+      )}
+      {error && (
+        <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>
       )}
 
-      <div className="flex-1 flex items-center justify-center py-16 px-4">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-zinc-100 p-8">
-          
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-[#F5A623] rounded-full flex items-center justify-center mx-auto mb-4">
-              <FaUserPlus className="text-white text-2xl" />
-            </div>
-            <h1 className="text-2xl font-bold text-[#0A2540]">Create Account</h1>
-            <p className="text-sm text-zinc-500 mt-2">Join the 3rd International Agri-Life & Bioresource Science Symposium</p>
-          </div>
-
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-              {error}
-            </div>
-          )}
-
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            <div>
-              <label className="block text-sm font-semibold text-[#0A2540] mb-2">Full Name</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaUser className="text-zinc-400" />
-                </div>
-                <input 
-                  type="text" 
-                  placeholder="Juan Dela Cruz" 
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  required
-                  className="w-full pl-10 pr-4 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#0A2540] focus:ring-1 focus:ring-[#0A2540]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-[#0A2540] mb-2">Email Address</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaEnvelope className="text-zinc-400" />
-                </div>
-                <input 
-                  type="email" 
-                  placeholder="suc@suc.edu.ph" 
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full pl-10 pr-4 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#0A2540] focus:ring-1 focus:ring-[#0A2540]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-[#0A2540] mb-2">Password</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaLock className="text-zinc-400" />
-                </div>
-                <input 
-                  type={showPassword ? "text" : "password"} 
-                  placeholder="Create a strong password" 
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full pl-10 pr-10 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#0A2540] focus:ring-1 focus:ring-[#0A2540]"
-                />
-                <button 
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-400 hover:text-[#0A2540]"
-                >
-                  {showPassword ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-
-              {/* Real-time Validation Indicators */}
-              <div className="mt-3 space-y-2">
-                <div className={`flex items-center gap-2 text-xs ${isLengthValid ? "text-green-600" : "text-zinc-500"}`}>
-                  {isLengthValid ? <FaCheckCircle /> : <FaTimesCircle className="text-zinc-300" />} 
-                  At least 8 characters
-                </div>
-                <div className={`flex items-center gap-2 text-xs ${hasUpperCase ? "text-green-600" : "text-zinc-500"}`}>
-                  {hasUpperCase ? <FaCheckCircle /> : <FaTimesCircle className="text-zinc-300" />} 
-                  At least 1 uppercase letter (A-Z)
-                </div>
-                <div className={`flex items-center gap-2 text-xs ${hasNumber ? "text-green-600" : "text-zinc-500"}`}>
-                  {hasNumber ? <FaCheckCircle /> : <FaTimesCircle className="text-zinc-300" />} 
-                  At least 1 number (0-9)
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-[#0A2540] mb-2">Confirm Password</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaLock className="text-zinc-400" />
-                </div>
-                <input 
-                  type={showConfirmPassword ? "text" : "password"} 
-                  placeholder="Re-enter your password" 
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  className="w-full pl-10 pr-10 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#0A2540] focus:ring-1 focus:ring-[#0A2540]"
-                />
-                <button 
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-400 hover:text-[#0A2540]"
-                >
-                  {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-              
-              {confirmPassword.length > 0 && (
-                <div className={`mt-2 flex items-center gap-2 text-xs ${doPasswordsMatch ? "text-green-600" : "text-red-600"}`}>
-                  {doPasswordsMatch ? <FaCheckCircle /> : <FaTimesCircle />} 
-                  {doPasswordsMatch ? "Passwords match" : "Passwords do not match"}
-                </div>
-              )}
-            </div>
-
-            <button 
-              type="submit"
-              disabled={!isFormValid || loading}
-              className={`w-full py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${
-                isFormValid && !loading
-                  ? "bg-[#0A2540] text-white hover:bg-[#143b66]" 
-                  : "bg-zinc-300 text-zinc-500 cursor-not-allowed"
-              }`}
-            >
-              {loading ? (
-                <>
-                  <FaSpinner className="animate-spin" /> Registering...
-                </>
-              ) : (
-                <>
-                  Register <FaUserPlus />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-sm text-zinc-500">
-              Already have an account?{" "}
-              <Link href="/login" className="font-bold text-[#0A2540] hover:underline">Login here</Link>
-            </p>
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <div>
+          <label htmlFor="register-name" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            <FaUser aria-hidden /> Full Name
+          </label>
+          <div className="relative">
+            <FaUser aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#0B2A4A]/50" />
+            <input id="register-name" name="full_name" autoComplete="name" placeholder="Enter your full name"
+              value={fullName} onChange={(event) => setFullName(event.target.value)} required className={authFieldClass} />
           </div>
         </div>
-      </div>
 
-      <Footer />
-    </div>
+        <div>
+          <label htmlFor="register-email" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            <FaEnvelope aria-hidden /> Email Address
+          </label>
+          <div className="relative">
+            <FaEnvelope aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#0B2A4A]/50" />
+            <input id="register-email" name="email" type="email" autoComplete="email" placeholder="you@example.com"
+              value={email} onChange={(event) => setEmail(event.target.value)} required className={authFieldClass} />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="register-password" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            <FaLock aria-hidden /> Password
+          </label>
+          <div className="relative">
+            <FaLock aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#0B2A4A]/50" />
+            <input id="register-password" name="password" type={showPassword ? "text" : "password"}
+              autoComplete="new-password" placeholder="Create a password" value={password}
+              onChange={(event) => setPassword(event.target.value)} aria-describedby="register-password-rules" required
+              className={authFieldClass + " pr-12"} />
+            <button type="button" onClick={() => setShowPassword(!showPassword)} aria-controls="register-password"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-1 right-1 grid w-10 place-items-center rounded-lg text-[#0B2A4A]/70 hover:text-[#0A2540] focus-visible:outline-2">
+              {showPassword ? <FaEyeSlash aria-hidden /> : <FaEye aria-hidden />}
+            </button>
+          </div>
+          <ul id="register-password-rules" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-[#4FC3F7]/10 px-3 py-2 text-xs">
+            {[
+              { label: "8+ characters", met: isLengthValid },
+              { label: "Uppercase letter", met: hasUpperCase },
+              { label: "Number", met: hasNumber },
+            ].map(({ label, met }) => (
+              <li key={label} className={`flex items-center gap-1.5 ${met ? "text-[#1b5e20]" : "text-[#0A2540]/70"}`}>
+                <span className="sr-only">{met ? "Met: " : "Pending: "}</span>
+                {met ? <FaCheckCircle aria-hidden /> : <FaTimesCircle aria-hidden />}
+                {label}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <label htmlFor="register-confirm-password" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            <FaLock aria-hidden /> Confirm Password
+          </label>
+          <div className="relative">
+            <FaLock aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#0B2A4A]/50" />
+            <input id="register-confirm-password" name="confirm_password" type={showConfirmPassword ? "text" : "password"}
+              autoComplete="new-password" placeholder="Re-enter your password" value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)} required className={authFieldClass + " pr-12"} />
+            <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} aria-controls="register-confirm-password"
+              aria-label={showConfirmPassword ? "Hide password confirmation" : "Show password confirmation"}
+              className="absolute inset-y-1 right-1 grid w-10 place-items-center rounded-lg text-[#0B2A4A]/70 hover:text-[#0A2540] focus-visible:outline-2">
+              {showConfirmPassword ? <FaEyeSlash aria-hidden /> : <FaEye aria-hidden />}
+            </button>
+          </div>
+          {confirmPassword && (
+            <p role="status" className={`mt-2 text-xs ${doPasswordsMatch ? "text-[#1b5e20]" : "text-rose-800"}`}>
+              {doPasswordsMatch ? "Passwords match" : "Passwords do not match"}
+            </p>
+          )}
+        </div>
+
+        <button type="submit" disabled={!isFormValid || loading || showSuccessModal}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#0B2A4A] px-4 text-lg font-bold text-white transition-colors hover:bg-[#0A2540] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55">
+          {loading ? <><FaSpinner aria-hidden className="animate-spin" /> Registering…</> : <>Register <FaUserPlus aria-hidden /></>}
+        </button>
+      </form>
+      <p className="mt-5 text-center text-sm text-[#0A2540]/75">
+        Already have an account?{" "}<Link href="/login" className="font-bold text-[#1b5e20] hover:underline">Login here</Link>
+      </p>
+    </AuthPortal>
   );
 }

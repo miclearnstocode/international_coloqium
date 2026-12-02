@@ -1,7 +1,6 @@
 "use client";
 
-import Header from "../components/Header";
-import Footer from "../components/Footer";
+import AuthPortal, { authFieldClass } from "../components/AuthPortal";
 import Link from "next/link";
 import { FaSignInAlt, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaSpinner } from "react-icons/fa";
 import { useState, useEffect } from "react";
@@ -139,124 +138,65 @@ export default function LoginPage() {
     }
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="min-h-screen bg-[#F4F7FB] font-sans text-[#0A2540] flex flex-col">
-        <Header />
-        <div className="flex-1 flex items-center justify-center py-16 px-4">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <FaSpinner className="animate-spin text-3xl text-[#0A2540]" />
-            <p className="text-sm font-medium text-zinc-500">Checking your session...</p>
-          </div>
-        </div>
-        <Footer />
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#F4F7FB] font-sans text-[#0A2540] flex flex-col">
-      <Header />
-
-      <div className="flex-1 flex items-center justify-center py-16 px-4">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-zinc-100 p-8">
-          
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-[#0A2540] rounded-full flex items-center justify-center mx-auto mb-4">
-              <FaSignInAlt className="text-white text-2xl" />
-            </div>
-            <h1 className="text-2xl font-bold text-[#0A2540]">Welcome Back</h1>
-            <p className="text-sm text-zinc-500 mt-2">Login to manage your abstract submissions</p>
-          </div>
-
-          {(error || retryAfter > 0) && (
-            <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-              {retryAfter > 0 ? `Too many sign-in attempts. Try again in ${retryAfter} seconds.` : error}
-            </div>
-          )}
-
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            <div>
-              <label className="block text-sm font-semibold text-[#0A2540] mb-2">Email Address</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaEnvelope className="text-zinc-400" />
-                </div>
-                <input 
-                  type="email" 
-                  placeholder="you@example.com" 
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full pl-10 pr-4 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#0A2540] focus:ring-1 focus:ring-[#0A2540]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-[#0A2540] mb-2">Password</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FaLock className="text-zinc-400" />
-                </div>
-                <input 
-                  type={showPassword ? "text" : "password"} 
-                  placeholder="••••••••" 
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full pl-10 pr-10 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#0A2540] focus:ring-1 focus:ring-[#0A2540]"
-                />
-                <button 
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-400 hover:text-[#0A2540] cursor-pointer"
-                >
-                  {showPassword ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <label className="flex items-center text-sm text-zinc-600 cursor-pointer select-none">
-                <input 
-                  type="checkbox" 
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="mr-2 h-4 w-4 rounded border-zinc-300 text-[#0A2540] focus:ring-[#0A2540] cursor-pointer" 
-                />
-                Remember me
-              </label>
-              <a href="#" className="text-sm font-semibold text-[#0A2540] hover:underline">Forgot password?</a>
-            </div>
-
-            <button 
-              type="submit" 
-              disabled={loading || retryAfter > 0}
-              className="w-full bg-[#0A2540] text-white py-3 rounded-lg font-bold hover:bg-[#143b66] transition-colors flex items-center justify-center gap-2 disabled:bg-zinc-300 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <FaSpinner className="animate-spin" /> Logging in...
-                </>
-              ) : (
-                <>
-                  Login <FaSignInAlt />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-sm text-zinc-500">
-              Don&apos;t have an account?{" "}
-              <Link href="/register" className="font-bold text-[#0A2540] hover:underline">Register here</Link>
-            </p>
-          </div>
-        </div>
+    <AuthPortal title="Welcome Back" description="Login to manage your abstract submissions" icon={<FaSignInAlt aria-hidden />}>
+    {checkingAuth ? (
+      <div role="status" className="grid min-h-56 content-center justify-items-center gap-3 text-sm text-[#0A2540]/75">
+        <FaSpinner aria-hidden className="animate-spin text-2xl text-[#0B2A4A]" />
+        Checking your session…
       </div>
-
-      <Footer />
-    </div>
+    ) : (
+      <>
+        {(error || retryAfter > 0) && (
+          <div role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            {retryAfter > 0 ? `Too many sign-in attempts. Try again in ${retryAfter} seconds.` : error}
+          </div>
+        )}
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <div>
+            <label htmlFor="login-email" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <FaEnvelope aria-hidden /> Email Address
+            </label>
+            <div className="relative">
+              <FaEnvelope aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#0B2A4A]/50" />
+              <input id="login-email" name="email" type="email" autoComplete="username" placeholder="you@example.com"
+                value={email} onChange={(event) => setEmail(event.target.value)} required className={authFieldClass} />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="login-password" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <FaLock aria-hidden /> Password
+            </label>
+            <div className="relative">
+              <FaLock aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#0B2A4A]/50" />
+              <input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password"
+                placeholder="••••••••" value={password} onChange={(event) => setPassword(event.target.value)}
+                required className={authFieldClass + " pr-12"} />
+              <button type="button" onClick={() => setShowPassword(!showPassword)} aria-controls="login-password"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-1 right-1 grid w-10 place-items-center rounded-lg text-[#0B2A4A]/70 hover:text-[#0A2540] focus-visible:outline-2">
+                {showPassword ? <FaEyeSlash aria-hidden /> : <FaEye aria-hidden />}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-[#0A2540]/75">
+              <input type="checkbox" name="remember_me" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)}
+                className="size-4 accent-[#0B2A4A] focus-visible:outline-2 focus-visible:outline-offset-2" />
+              Remember me
+            </label>
+            <Link href="/contact-us" className="font-semibold text-[#1b5e20] hover:underline">Forgot password?</Link>
+          </div>
+          <button type="submit" disabled={loading || retryAfter > 0}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#0B2A4A] px-4 text-lg font-bold text-white transition-colors hover:bg-[#0A2540] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55">
+            {loading ? <><FaSpinner aria-hidden className="animate-spin" /> Logging in…</> : <>Login <FaSignInAlt aria-hidden /></>}
+          </button>
+        </form>
+        <p className="mt-5 text-center text-sm text-[#0A2540]/75">
+          Don&apos;t have an account?{" "}<Link href="/register" className="font-bold text-[#1b5e20] hover:underline">Register here</Link>
+        </p>
+      </>
+    )}
+    </AuthPortal>
   );
 }
