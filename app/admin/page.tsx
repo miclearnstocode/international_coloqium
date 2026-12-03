@@ -9,7 +9,6 @@ import { PageDetailsView, PageStatusBadge } from "@/app/admin/admin-components/P
 import { ContentEditorView } from "@/app/admin/admin-components/ContentEditorView";
 import { getCategoryColor } from "@/app/admin/admin-components/utils";
 import { useConfirm } from "@/app/admin/admin-components/useConfirm";
-import { usePageVisibility, type PublicationStatus } from "@/app/context/PageVisibility";
 import { apiFetch } from "../lib/api";
 
 const splitFieldKey = (key: string) =>
@@ -30,9 +29,6 @@ const pageButton = "grid size-8 place-items-center rounded-lg border border-slat
 export default function AdminPages() {
   // ── Confirm dialog hook ──
   const { confirm, ConfirmDialogHost } = useConfirm();
-  const { visibility, setPageStatus } = usePageVisibility();
-  const [changingSlug, setChangingSlug] = useState<string | null>(null);
-  const [statusFeedback, setStatusFeedback] = useState<{ error: boolean; message: string } | null>(null);
 
   // ── State ──
   const [pages, setPages] = useState<PageDefinition[]>(PAGES);
@@ -129,47 +125,27 @@ export default function AdminPages() {
     [draftContent, pristineDraft]
   );
 
-  const displayedPages = useMemo(() => pages.map((page) => ({
-    ...page,
-    status: (visibility && visibility !== "unavailable" ? visibility[page.slug] : undefined) ?? page.status,
-  })), [pages, visibility]);
-
   const filteredPages = useMemo(
     () =>
-      displayedPages.filter((page) => {
+      pages.filter((page) => {
         const query = searchQuery.trim().toLowerCase();
         const matchesSearch = page.name.toLowerCase().includes(query) || page.slug.toLowerCase().includes(query);
         return matchesSearch && (activeFilter === "All" || page.status === activeFilter)
           && (!categoryFilter || page.category === categoryFilter);
       }),
-    [displayedPages, searchQuery, activeFilter, categoryFilter],
+    [pages, searchQuery, activeFilter, categoryFilter],
   );
 
   const counts = {
-    All: displayedPages.length,
-    Published: displayedPages.filter((page) => page.status === "Published").length,
-    Draft: displayedPages.filter((page) => page.status === "Draft").length,
-    Archived: displayedPages.filter((page) => page.status === "Archived").length,
+    All: pages.length,
+    Published: pages.filter((page) => page.status === "Published").length,
+    Draft: pages.filter((page) => page.status === "Draft").length,
+    Archived: pages.filter((page) => page.status === "Archived").length,
   };
-  const detailsPage = displayedPages.find((page) => page.slug === selectedPage.slug) ?? selectedPage;
 
   function selectPage(slug: string) {
     const page = pages.find((item) => item.slug === slug);
     if (page) setSelectedPage(page);
-  }
-
-  async function changePageStatus(page: PageDefinition, status: PublicationStatus) {
-    setChangingSlug(page.slug);
-    setStatusFeedback(null);
-    try {
-      await setPageStatus(page.slug, status);
-      setPreviewKey((key) => key + 1);
-      setStatusFeedback({ error: false, message: page.name + (status === "Published" ? " is visible on the website." : " is now hidden from the website.") });
-    } catch (error) {
-      setStatusFeedback({ error: true, message: error instanceof Error ? error.message : "Could not update page visibility." });
-    } finally {
-      setChangingSlug(null);
-    }
   }
 
   const categories = [...new Set(pages.map((page) => page.category))].sort();
@@ -435,12 +411,6 @@ export default function AdminPages() {
               </div>
             </div>
 
-            {visibility === "unavailable" && <p role="alert" className="text-sm text-rose-800">Page visibility could not be loaded. Refresh to try again.</p>}
-            {statusFeedback && (
-              <p role={statusFeedback.error ? "alert" : "status"} className={"text-sm " + (statusFeedback.error ? "text-rose-800" : "text-emerald-800")}>
-                {statusFeedback.message}
-              </p>
-            )}
           </div>
 
           <section aria-labelledby="pages-title" className="min-w-0 xl:col-start-1 xl:row-start-3">
@@ -509,21 +479,6 @@ export default function AdminPages() {
                             aria-label={"Actions for " + page.name}
                             className="fixed inset-auto m-0 w-40 rounded-xl border border-slate-200 bg-white p-1.5 text-left text-sm shadow-lg"
                           >
-                            {(["Published", "Draft"] as const).map((status) => (
-                              <button
-                                key={status}
-                                type="button"
-                                aria-label={"Set " + page.name + " to " + status}
-                                disabled={!visibility || visibility === "unavailable" || changingSlug !== null || page.status === status}
-                                onClick={(event) => {
-                                  event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
-                                  void changePageStatus(page, status);
-                                }}
-                                className="block w-full rounded-lg px-2.5 py-1.5 text-left font-medium hover:bg-blue-50 disabled:opacity-45"
-                              >
-                                {status}
-                              </button>
-                            ))}
                             <button
                               type="button"
                               onClick={(event) => {
@@ -567,7 +522,7 @@ export default function AdminPages() {
               </button>
             </header>
             <PageDetailsView
-              selectedPage={detailsPage}
+              selectedPage={selectedPage}
               draftContent={isLoadingContent ? undefined : draftContent}
               previewKey={previewKey}
             />

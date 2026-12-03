@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { FiLogIn } from "react-icons/fi";
-import { isPageVisible, usePageVisibility } from "@/app/context/PageVisibility";
 import { useEffect, useState } from "react";
 
 const navItems = [
@@ -24,7 +23,6 @@ const loginIconClass = "grid size-7 shrink-0 place-items-center rounded-full bg-
 
 export default function Header({ showNavigation = true }: { showNavigation?: boolean }) {
   const pathname = usePathname();
-  const { visibility } = usePageVisibility();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -35,8 +33,6 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
   const isSubmissionPage = pathname === "/submission" || pathname.startsWith("/submission/");
   const isEvaluatorPage = pathname === "/evaluator" || pathname.startsWith("/evaluator/");
   const showWorkspaceLogout = isLoggedIn && (isSubmissionPage || isEvaluatorPage);
-  const visibleNavItems = navItems.filter(({ href }) => isPageVisible(href, visibility));
-  const logoHref = visibleNavItems[0]?.href ?? "/login";
   const HeaderContent = showNavigation ? "nav" : "div";
 
 
@@ -99,7 +95,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
         }}
       >
         {/* ── Logo ── */}
-        <Link href={logoHref} aria-label="Symposium website" className="group shrink-0 mr-8 lg:mr-5">
+        <Link href="/" aria-label="Symposium website" className="group shrink-0 mr-8 lg:mr-5">
           <div
             className="relative rounded-full overflow-hidden bg-white ring-2 ring-[#D5A54D] ring-offset-2 ring-offset-white shadow-md transition-all duration-300 group-hover:scale-105 group-hover:shadow-lg"
             style={{
@@ -122,7 +118,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
             {/* ── Desktop navigation ── */}
             <div className="hidden xl:flex items-center gap-2">
               <ul className="flex items-center text-[13px] 2xl:text-sm font-semibold gap-0.5 2xl:gap-1">
-                {visibleNavItems.map((item) => {
+                {navItems.map((item) => {
                   const isActive = pathname === item.href;
                   return (
                     <li key={item.href}>
@@ -255,7 +251,7 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
         >
           <div className="overflow-hidden">
             <ul className="mx-auto max-w-7xl px-4 pb-4 pt-1 grid gap-1 sm:grid-cols-2">
-              {visibleNavItems.map((item) => {
+              {navItems.map((item) => {
                 const isActive = pathname === item.href;
                 return (
                   <li key={item.href}>
