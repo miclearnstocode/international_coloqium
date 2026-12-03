@@ -13,7 +13,11 @@ from werkzeug.utils import secure_filename
 from google_drive import download_drive_file, sanitize_folder_name, trash_file_from_drive, upload_payment_proof_to_drive
 from models import AbstractPaymentProof, AbstractSubmission, User, db
 
-from utils.acceptance_email import send_decision_email
+from utils.acceptance_email import (
+    send_decision_email,
+    send_payment_confirmation_email,
+    send_payment_rejection_email,
+)
 from utils.decorators import master_required
 
 payment_proofs_bp = Blueprint('payment_proofs', __name__)
@@ -172,14 +176,14 @@ def download_payment_proof(submission_id):
     return response
 
 
-def send_payment_review_email(submission, subject, body):
+def send_payment_review_email(send_email, *args):
     try:
-        send_decision_email(submission, subject, body)
+        send_email(*args)
     except smtplib.SMTPDataError as error:
         # An explicit temporary refusal means the server did not accept the message.
         if not 400 <= error.smtp_code < 500:
             raise
-        send_decision_email(submission, subject, body)
+        send_email(*args)
 
 
 @payment_proofs_bp.post('/api/master/abstracts/<int:submission_id>/payment-review')
@@ -216,20 +220,12 @@ def save_payment_review(submission_id):
         return jsonify({'review': proof.review_data()})
 
     accepted = proof.payment_status == 'accepted'
-    subject = 'Symposium payment confirmed' if accepted else 'Symposium proof of payment rejected'
-    decision = ('Your registration payment has been confirmed.'
-                if accepted else 'Your proof of payment was rejected.')
-    reason_text = f'Reason:\n{proof.review_reason}\n\n' if proof.review_reason else ''
     result = proof.review_data()
     try:
-        send_payment_review_email(
-            submission,
-            subject,
-            f'Dear {submission.author},\n\n'
-            f'{decision}\n\n'
-            f'Research title: {submission.research_title}\n\n'
-            f'{reason_text}Symposium Secretariat\n',
-        )
+        if accepted:
+            send_payment_confirmation_email(submission)
+        else:
+            send_payment_review_email(send_payment_rejection_email, submission)
     except (OSError, smtplib.SMTPException, ValueError) as error:
         db.session.rollback()
         current_app.logger.warning('Payment review email failed for submission %s (%s)', submission_id, type(error).__name__)
