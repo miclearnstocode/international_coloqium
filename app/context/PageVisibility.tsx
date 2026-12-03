@@ -31,10 +31,6 @@ export function usePageVisibility() {
   return value;
 }
 
-function AvailabilityCheck() {
-  return <p role="status" className="p-6 text-sm">Checking page availability…</p>;
-}
-
 function UnavailablePage({ visibility }: { visibility: Visibility }) {
   const destination = publicPages.find((path) => isPageVisible(path, visibility)) ?? "/login";
   return (
@@ -74,7 +70,7 @@ function DraftPreview({ visibility, children }: { visibility: Visibility; childr
     return () => controller.abort();
   }, []);
 
-  if (allowed === null) return <AvailabilityCheck />;
+  if (allowed === null) return null;
   return allowed ? children : <UnavailablePage visibility={visibility} />;
 }
 
@@ -82,15 +78,18 @@ export function PageVisibilityProvider({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/\/$/, "") || "/";
   const [snapshot, setSnapshot] = useState<{ path: string; visibility: Visibility }>({ path: "", visibility: null });
   const { visibility } = snapshot;
+  const isPublicPage = publicPages.includes(path);
 
   useEffect(() => {
+    if (!isPublicPage && path !== "/admin") return;
+
     let request: AbortController | undefined;
 
     function refresh() {
       request?.abort();
       const controller = new AbortController();
       request = controller;
-      void fetch(API + "/api/pages/visibility", { cache: "no-store", signal: controller.signal })
+      void fetch(API + "/api/content/visibility/statuses", { cache: "no-store", signal: controller.signal })
         .then(async (response) => {
           if (!response.ok) throw new Error("Could not load page visibility.");
           const data: { statuses: Statuses } = await response.json();
@@ -122,7 +121,7 @@ export function PageVisibilityProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(visibilityEvent, refresh);
       window.removeEventListener("storage", onStorage);
     };
-  }, [path]);
+  }, [isPublicPage, path]);
 
   async function setPageStatus(slug: string, status: PublicationStatus) {
     const response = await apiFetch("/api/admin/pages/" + encodeURIComponent(slug) + "/visibility", {
@@ -146,8 +145,8 @@ export function PageVisibilityProvider({ children }: { children: ReactNode }) {
   }
 
   let content = children;
-  if (publicPages.includes(path)) {
-    if (snapshot.path !== path || visibility === null) content = <AvailabilityCheck />;
+  if (isPublicPage) {
+    if (snapshot.path !== path || visibility === null) content = null;
     else if (visibility === "unavailable") content = <UnavailablePage visibility={visibility} />;
     else if (!isPageVisible(path, visibility)) {
       content = <DraftPreview key={path} visibility={visibility}>{children}</DraftPreview>;

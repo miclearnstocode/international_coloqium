@@ -20,6 +20,7 @@ MANAGED_PAGES = {
 
 
 @content_bp.get('/api/pages/visibility')
+@content_bp.get('/api/content/visibility/statuses')
 def list_page_visibility():
     response = jsonify({
         'statuses': {entry.page_slug: entry.status for entry in PageVisibility.query.all()},
