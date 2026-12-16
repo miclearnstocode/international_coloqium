@@ -18,7 +18,7 @@ export const plenarySpeakers: Speaker[] = [
   },
   {
     name: "Joval N. Martinez",
-    role: "Plenary Speaker",
+    role: "From Microbial Discovery to Enterprise: Harnessing Bioresources for Sustainable Agriculture and Food Innovation",
     org: "University of St. La Salle",
     country: "Philippines",
     img: "/plenaryspeaker/Dr Martinez.png",
@@ -42,7 +42,7 @@ export const plenarySpeakers: Speaker[] = [
   },
   {
     name: "Ching Fui Fui",
-    role: "Plenary Speaker",
+    role: "Endangered Napoleon Wrasse: Current Research, Conservation Initiatives and Aquaculture Prospects",
     org: "Universiti Malaysia Sabah",
     country: "Malaysia",
     img: "/plenaryspeaker/DR FUI.png",

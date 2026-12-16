@@ -6,6 +6,8 @@ import { FaCalendarAlt, FaCheck, FaChevronDown, FaClock, FaExternalLinkAlt, FaFi
 import { useRef, useState } from "react";
 import { apiFetch } from "@/app/lib/api";
 import ConfirmationDialog from "../ConfirmationDialog";
+import TrackChangePanel from "./TrackChangePanel";
+import { trackChangeStatus } from "@/app/lib/trackChanges";
 import { useEvaluatorSubmissions, type Submission } from "../useEvaluatorSubmissions";
 
 type Decision = "accepted" | "rejected";
@@ -144,7 +146,7 @@ export default function EvaluatorSubmissionsPage() {
   }
 
   function renderReviewActions(item: Submission) {
-    if (item.status !== "pending") return null;
+    if (!item.assigned || item.status !== "pending") return null;
     return (
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setConfirmation({ submission: item, status: "accepted" })} disabled={saving !== null} className="rounded-lg bg-green-700 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#1F510A] disabled:opacity-60">Accept</button>
@@ -168,7 +170,10 @@ export default function EvaluatorSubmissionsPage() {
     if (status === "pending" || status === "accepted" || status === "rejected") counts[status] += 1;
   }
   const visible = filter === "all" ? matching : matching.filter((item) => item.status === filter);
-  const showActions = visible.some((item) => item.status === "pending");
+  const showActions = visible.some((item) => item.assigned && item.status === "pending");
+  const notifications = submissions.flatMap((submission) =>
+    submission.track_changes.filter((change) => change.decided_at).map((change) => ({ submission, change })),
+  ).sort((a, b) => (b.change.decided_at ?? "").localeCompare(a.change.decided_at ?? ""));
 
   return (
     <section id="submissions" className="space-y-4 rounded-[1.75rem] border border-[#0A2540]/10 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="submissions-heading">
@@ -179,6 +184,21 @@ export default function EvaluatorSubmissionsPage() {
           <p className="text-sm text-slate-600">Review abstracts in your assigned scientific track.</p>
         </div>
       </header>
+      {notifications.length > 0 && (
+        <section id="track-change-notifications" className="rounded-xl border border-sky-200 bg-sky-50 p-4 print:hidden" aria-labelledby="track-change-notifications-heading">
+          <h3 id="track-change-notifications-heading" className="font-bold">Track-change notifications</h3>
+          <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto text-sm" aria-live="polite">
+            {notifications.map(({ submission, change }) => (
+              <li key={change.id} className="flex flex-wrap items-baseline gap-x-2">
+                <strong>{trackChangeStatus[change.status]}</strong>
+                <button type="button" className="text-left font-semibold underline" onClick={() => openAbstract(submission)}>
+                  {submission.research_title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {loaded && (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center print:hidden">
           <div className="relative min-w-0 flex-1 sm:min-w-48">
@@ -229,6 +249,21 @@ export default function EvaluatorSubmissionsPage() {
       )}
       {message && !openSubmissionId && <p role="status" className="rounded-xl bg-[#EBF4E5] p-4 text-sm font-semibold text-[#28650C] print:hidden">{message}</p>}
       {loading && <p role="status" className="print:hidden">Loading abstracts…</p>}
+      {notifications.length > 0 && (
+        <section id="track-change-notifications" className="rounded-xl border border-sky-200 bg-sky-50 p-4 print:hidden" aria-labelledby="track-change-notifications-heading">
+          <h3 id="track-change-notifications-heading" className="font-bold">Track-change notifications</h3>
+          <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto text-sm" aria-live="polite">
+            {notifications.map(({ submission, change }) => (
+              <li key={change.id} className="flex flex-wrap items-baseline gap-x-2">
+                <strong>{trackChangeStatus[change.status]}</strong>
+                <button type="button" className="text-left font-semibold underline" onClick={() => openAbstract(submission)}>
+                  {submission.research_title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {loaded && (
         <div
           role="region"
@@ -313,7 +348,7 @@ export default function EvaluatorSubmissionsPage() {
       <dialog
         ref={previewDialog}
         aria-labelledby="abstract-file-title"
-        onClose={() => setOpenSubmissionId(null)}
+        onClose={(event) => { if (event.target === event.currentTarget) setOpenSubmissionId(null); }}
         className="m-auto h-[95dvh] max-h-none w-[calc(100%-1rem)] max-w-7xl overflow-hidden rounded-2xl bg-white text-[#0A2540] shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:w-[calc(100%-3rem)]"
       >
         <div className="flex h-full flex-col">
@@ -329,10 +364,7 @@ export default function EvaluatorSubmissionsPage() {
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="grid gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-1 lg:grid-rows-[auto_minmax(0,1fr)]">
                 <div className="min-w-0">
-                  <section className="rounded-xl border border-zinc-200 bg-white p-3 shadow-sm">
-                    <h4 className="mb-2 flex items-center gap-2 border-b border-zinc-100 pb-2 text-xs font-bold tracking-widest text-zinc-600 uppercase">
-                      <FaFileAlt aria-hidden="true" className="text-[#28650C]" /> General information
-                    </h4>
+                  <TrackChangePanel key={openSubmission.id} submission={openSubmission} refresh={refresh}>
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
                       <div className="col-span-full">
                         <dt className="text-xs font-semibold text-zinc-500 uppercase">Research title</dt>
@@ -359,15 +391,15 @@ export default function EvaluatorSubmissionsPage() {
                         </div>
                       )}
                     </dl>
-                  </section>
+                  </TrackChangePanel>
                 </div>
 
-                <section className="flex min-h-0 min-w-0 flex-col rounded-xl border border-[#4FC3F7]/30 bg-[#F2F9FF] p-3 shadow-sm lg:overflow-hidden">
+                {openSubmission.assigned && <section className="flex min-h-0 min-w-0 flex-col rounded-xl border border-[#4FC3F7]/30 bg-[#F2F9FF] p-3 shadow-sm lg:overflow-hidden">
                   <h4 className="flex shrink-0 items-center gap-2 border-b border-[#4FC3F7]/20 pb-2 text-sm font-bold tracking-wide text-[#1D3D6D] uppercase">
                     <FaFileAlt aria-hidden="true" /> Abstract PDF Viewer
                   </h4>
                   <AbstractPreview submission={openSubmission} />
-                </section>
+                </section>}
               </div>
             </div>
           ) : (

@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { apiFetch } from "@/app/lib/api";
-import { FaChartBar, FaChartPie, FaFileAlt, FaGavel, FaThLarge } from "react-icons/fa";
+import { FaChartBar, FaChartPie, FaFileAlt, FaGavel, FaPen, FaThLarge } from "react-icons/fa";
 import Header from "@/app/components/Header";
 
 const pages = [
   { href: "/master", label: "Overview", Icon: FaThLarge },
   { href: "/master/submissions", label: "Submissions", Icon: FaFileAlt },
   { href: "/master/abstract-decisions", label: "Abstract Decisions", Icon: FaGavel },
+  { href: "/master/track-change-requests", label: "Track-change requests", Icon: FaPen },
 ];
 
 export default function MasterLayout({ children }: { children: ReactNode }) {

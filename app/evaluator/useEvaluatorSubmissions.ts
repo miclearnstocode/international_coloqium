@@ -3,8 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/app/lib/api";
+import type { TrackChange } from "@/app/lib/trackChanges";
 
 export interface Submission {
+  assigned: boolean;
+  track_changes: TrackChange[];
   id: number;
   research_title: string;
   author: string;

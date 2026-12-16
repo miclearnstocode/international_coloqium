@@ -16,6 +16,7 @@ import {
 import { apiFetch } from "../lib/api";
 import PaymentProofAction, { PaymentProofPreview } from "./PaymentProofAction";
 import AddAgencyForm from "../components/AddAgencyForm";
+import trackData from "@/backend/scientific_tracks.json";
 
 const ABSTRACT_WORD_GUIDELINE = 300;
 
@@ -96,64 +97,6 @@ export default function AbstractSubmissionPage() {
   const [formData, setFormData] = useState(emptyFormData);
 
 
-  const trackData = {
-    "Track 1 – Agricultural and Animal Sciences": [
-      "Crop Science and Sustainable Crop Production",
-      "Animal Science and Sustainable Livestock Production",
-      "Soil Science and Soil Resource Management",
-      "Crop Protection and Integrated Pest Management",
-      "Climate-Smart and Sustainable Agricultural Production Systems",
-      "Agroecology and Integrated Farming Systems",
-      "Precision and Smart Agriculture "
-    ],
-    "Track 2 – Life, Biological, and Biotechnology Sciences": [
-      "Agricultural Biotechnology and Crop and Livestock Improvement",
-      "Molecular Biology and Biotechnology",
-      "Genetics, Genomics, and Bioinformatics",
-      "Microbiology and Microbial Biotechnology",
-      "Ecology and Biodiversity",
-      "Plant, Animal, and Aquatic Biology",
-      "Genetic Resources, Conservation, and Sustainable Utilization",
-      "Evolutionary and Population Biology",
-      "Emerging Approaches in the Biological and Life Sciences"
-    ],
-    "Track 3 – Bioresource, Fisheries, Marine, and Environmental Sciences": [
-      "Fisheries and Aquaculture",
-      "Fisheries Resource Management",
-      "Aquatic Animal Health and Nutrition",
-      "Marine and Coastal Ecosystems",
-      "Marine Biodiversity and Conservation",
-      "Aquatic and Marine Bioresources",
-      "Natural Resource and Ecosystem Management",
-      "Forestry and Agroforestry",
-      "Climate Change, Adaptation, and Resilience",
-      "Environmental Science and Environmental Management",
-      "Circular Bioeconomy and Sustainable Bioresource Utilization"
-
-    ],
-    "Track 4 – Food, Nutrition, and One Health": [
-      "Food Science, Technology, and Innovation",
-      "Food Safety and Quality",
-      "Human and Animal Nutrition",
-      "One Health and Emerging Health Challenges",
-      "Plant, Animal, and Aquatic Health",
-      "Sustainable and Resilient Food Systems",
-      "Seafood Safety, Quality, and Processing",
-      "Functional Foods and Value-Added Products"
-
-    ],
-    "Track 5 – Innovation, Economics, and Sustainable Development": [
-      "Agricultural, Fisheries, and Resource Economics",
-      "Agricultural Extension and Development Communication",
-      "Rural and Coastal Community Development",
-      "Agribusiness, Entrepreneurship, and Value Chains",
-      "Digital Agriculture and Precision Technologies",
-      "Smart Farming and Smart Aquaculture",
-      "Artificial Intelligence and Emerging Technologies",
-      "Technology Adoption, Innovation, and Knowledge Transfer",
-      "Policy, Governance, and Sustainable Development"
-    ]
-  };
 
   // Fetch SUCs on mount
   useEffect(() => {

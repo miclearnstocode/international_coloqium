@@ -292,6 +292,8 @@ def update_abstract(submission_id):
             )
             db.session.add(new_agency)
 
+        original_track = (submission.track_id, submission.selected_track, submission.specific_track)
+
         # Store old drive URLs to move to trash after uploading new file
         old_view_url = submission.abstract_drive_view_url
         old_download_url = submission.abstract_drive_download_url
@@ -311,6 +313,22 @@ def update_abstract(submission_id):
             filename,
             project_title=data['selected_track']
         )
+
+        # An approval can reassign the submission while its replacement PDF uploads.
+        submission = AbstractSubmission.query.filter_by(id=submission_id).populate_existing().with_for_update().one_or_none()
+        if (
+            submission is None or submission.status.lower() != 'pending'
+            or (submission.track_id, submission.selected_track, submission.specific_track) != original_track
+            or (submission.abstract_drive_view_url, submission.abstract_drive_download_url) != (old_view_url, old_download_url)
+        ):
+            db.session.rollback()
+            try:
+                trash_file_from_drive(new_view_url)
+            except Exception:
+                current_app.logger.exception('Could not trash unused abstract PDF for submission %s', submission_id)
+            if temp_file_path and os.path.exists(temp_file_path):
+                os.remove(temp_file_path)
+            return jsonify({"detail": "This submission changed while you were editing it. Reload and try again."}), 409
 
         # Update submission fields
         submission.track_id = track.track_id

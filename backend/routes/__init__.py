@@ -7,6 +7,7 @@ from .pages import pages_bp
 from .users import users_bp
 from .evaluation import evaluation_bp
 from .payment_proofs import payment_proofs_bp
+from .track_changes import track_changes_bp
 
 ALL_BLUEPRINTS = [
     auth_bp,
@@ -18,4 +19,5 @@ ALL_BLUEPRINTS = [
     users_bp,
     evaluation_bp,
     payment_proofs_bp,
+    track_changes_bp,
 ]

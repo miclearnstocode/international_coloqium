@@ -4,7 +4,7 @@ import smtplib
 from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.orm import load_only
-from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, EvaluatorAssignment, Track, User, db
+from models import AbstractAcceptanceEmail, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractRejectionEmail, AbstractSubmission, AbstractTrackChange, EvaluatorAssignment, Track, User, db
 from utils.acceptance_email import send_acceptance_email, send_rejection_email
 from utils.decorators import evaluator_required, master_required, super_admin_required
 from utils.evaluator_report_pdf import generate_evaluator_report_pdf
@@ -33,7 +33,19 @@ def assigned_submissions():
 @evaluation_bp.get('/api/evaluator/submissions')
 @evaluator_required
 def list_submissions():
-    return submission_list_response(decision_query().filter(assigned_track_filter()).all())
+    evaluator_id = int(get_jwt_identity())
+    assignment = EvaluatorAssignment.query.filter_by(user_id=evaluator_id).one_or_none()
+    assigned_track_id = assignment.track_id if assignment else None
+    history = AbstractTrackChange.query.filter_by(evaluator_id=evaluator_id).order_by(
+        AbstractTrackChange.id.desc(),
+    ).all()
+    by_submission = {}
+    for change in history:
+        by_submission.setdefault(change.submission_id, []).append(change.review_data())
+    rows = decision_query().filter(
+        assigned_track_filter() | AbstractSubmission.id.in_(by_submission),
+    ).all()
+    return submission_list_response(rows, evaluator_history=by_submission, assigned_track_id=assigned_track_id)
 
 
 @evaluation_bp.get('/api/master/submissions')
@@ -46,7 +58,7 @@ def list_master_submissions():
     return submission_list_response(rows, tracks=tracks)
 
 
-def submission_list_response(rows, *, tracks=None):
+def submission_list_response(rows, *, tracks=None, evaluator_history=None, assigned_track_id=None):
     track_names = tracks if tracks is not None else dict(db.session.query(Track.track_id, Track.track_name).all()) if rows else {}
     submissions = []
     for submission, acceptance, rejection, *attribution in rows:
@@ -63,6 +75,12 @@ def submission_list_response(rows, *, tracks=None):
         if submission.status == 'rejected' and rejection is not None:
             entry['rejection_email'] = 'sent' if rejection.sent_at else 'pending'
             entry['rejection_reason'] = rejection.reason
+        if evaluator_history is not None:
+            entry['assigned'] = assigned_track_id is not None and submission.track_id == assigned_track_id
+            entry['track_changes'] = evaluator_history.get(submission.id, [])
+            if not entry['assigned']:
+                entry.pop('abstract_drive_view_url')
+                entry.pop('abstract_drive_download_url')
         submissions.append(entry)
     payload = {'submissions': submissions}
     if tracks is not None:

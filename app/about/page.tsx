@@ -152,8 +152,8 @@ export default function AboutPage() {
     { 
       icon: <FaChartLine />, 
       title: "Track 5",
-      subtitle: "Innovation, Economics, and Sustainable Development",
-      description: "Agricultural Economics, Agribusiness, Digital Agriculture, AI and Emerging Technologies, Policy and Governance, Technology Adoption"
+      subtitle: "Engineering, Technology, Economics, and Sustainable Development",
+      description: "Agricultural Engineering, Digital Technologies, AI and Robotics, Renewable Energy, Economics, Agribusiness, Technology Transfer, Policy, and Sustainable Development"
     },
   ];
 

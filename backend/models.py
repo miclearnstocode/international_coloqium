@@ -334,3 +334,37 @@ class Event(db.Model):
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None,
             'created_by': self.created_by,
         }
+
+class AbstractTrackChange(db.Model):
+    __tablename__ = 'abstract_track_changes'
+    id = db.Column(db.Integer, primary_key=True)
+    submission_id = db.Column(
+        db.Integer, db.ForeignKey('abstract_submissions.id', ondelete='CASCADE'), nullable=False, index=True,
+    )
+    evaluator_id = db.Column(db.Integer, nullable=False, index=True)
+    original_track_id = db.Column(db.Integer)
+    original_track = db.Column(db.String(255), nullable=False)
+    original_sub_track = db.Column(db.String(255), nullable=False)
+    proposed_track_id = db.Column(db.Integer, nullable=False)
+    proposed_track = db.Column(db.String(255), nullable=False)
+    proposed_sub_track = db.Column(db.String(255), nullable=False)
+    reason = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='pending')
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+    decided_at = db.Column(db.DateTime)
+    decided_by = db.Column(db.Integer)
+    sent_at = db.Column(db.DateTime)
+
+    def review_data(self):
+        return {
+            'id': self.id,
+            'submission_id': self.submission_id,
+            'original_track': self.original_track,
+            'original_sub_track': self.original_sub_track,
+            'proposed_track': self.proposed_track,
+            'proposed_sub_track': self.proposed_sub_track,
+            'reason': self.reason,
+            'status': self.status,
+            'decided_at': self.decided_at.isoformat() + 'Z' if self.decided_at else None,
+            'email_status': ('sent' if self.sent_at else 'pending') if self.status == 'approved' else None,
+        }

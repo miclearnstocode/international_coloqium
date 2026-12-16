@@ -2,3 +2,4 @@
 rdesystem.json
 rdesystem-secret.json
 *.json
+!/scientific_tracks.json

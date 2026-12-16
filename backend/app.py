@@ -46,8 +46,8 @@ bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
 
 # CORS configuration
-CORS(app, 
-     origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5000", "http://127.0.0.1:5000", "https://symposium.capsu.edu.ph"],
+CORS(app,
+     origins=["http://localhost:3006", "http://127.0.0.1:3006", "http://localhost:5000", "http://127.0.0.1:5000", "https://symposium.capsu.edu.ph"],
      supports_credentials=True,
      allow_headers=["Content-Type", "Authorization", "Accept", "X-Requested-With", "Idempotency-Key"],
      expose_headers=["Content-Type", "Authorization"],

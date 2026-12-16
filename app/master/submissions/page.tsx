@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FaFileAlt, FaFolderOpen, FaInbox, FaPrint, FaSearch, FaTimes } from "react-icons/fa";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/app/lib/api";
+import TrackChangeRequests from "../TrackChangeRequests";
 import { useMasterSubmissions, type Submission } from "../useEvaluatorSubmissions";
 
 type Decision = "accepted" | "rejected";
@@ -484,6 +485,9 @@ export default function MasterSubmissionsPage() {
                       )}
                     </dl>
                   </section>
+                  <div className="mt-3 empty:hidden">
+                    <TrackChangeRequests key={openSubmission.id} submissionId={openSubmission.id} refreshSubmissions={refresh} />
+                  </div>
                 </div>
 
                 <section className="flex min-h-0 min-w-0 flex-col rounded-xl border border-[#4FC3F7]/30 bg-[#F2F9FF] p-3 shadow-sm lg:overflow-hidden">

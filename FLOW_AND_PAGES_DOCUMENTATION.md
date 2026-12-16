@@ -580,4 +580,4 @@ MAIL_PASSWORD=your_app_password
    ```powershell
    npm run dev
    ```
-   *Runs Next.js at `http://localhost:3000`*.
+   *Runs Next.js at `http://localhost:3006`*.

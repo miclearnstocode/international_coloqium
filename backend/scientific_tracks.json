@@ -1,0 +1,63 @@
+{
+    "Track 1 – Agricultural and Animal Sciences": [
+      "Crop Science and Sustainable Crop Production",
+      "Animal Science and Sustainable Livestock Production",
+      "Soil Science and Soil Resource Management",
+      "Crop Protection and Integrated Pest Management",
+      "Climate-Smart and Sustainable Agricultural Production Systems",
+      "Agroecology and Integrated Farming Systems",
+      "Precision and Smart Agriculture "
+    ],
+    "Track 2 – Life, Biological, and Biotechnology Sciences": [
+      "Agricultural Biotechnology and Crop and Livestock Improvement",
+      "Molecular Biology and Biotechnology",
+      "Genetics, Genomics, and Bioinformatics",
+      "Microbiology and Microbial Biotechnology",
+      "Ecology and Biodiversity",
+      "Plant, Animal, and Aquatic Biology",
+      "Genetic Resources, Conservation, and Sustainable Utilization",
+      "Evolutionary and Population Biology",
+      "Emerging Approaches in the Biological and Life Sciences"
+    ],
+    "Track 3 – Bioresource, Fisheries, Marine, and Environmental Sciences": [
+      "Fisheries and Aquaculture",
+      "Fisheries Resource Management",
+      "Aquatic Animal Health and Nutrition",
+      "Marine and Coastal Ecosystems",
+      "Marine Biodiversity and Conservation",
+      "Aquatic and Marine Bioresources",
+      "Natural Resource and Ecosystem Management",
+      "Forestry and Agroforestry",
+      "Climate Change, Adaptation, and Resilience",
+      "Environmental Science and Environmental Management",
+      "Circular Bioeconomy and Sustainable Bioresource Utilization"
+
+    ],
+    "Track 4 – Food, Nutrition, and One Health": [
+      "Food Science, Technology, and Innovation",
+      "Food Safety and Quality",
+      "Human and Animal Nutrition",
+      "One Health and Emerging Health Challenges",
+      "Plant, Animal, and Aquatic Health",
+      "Sustainable and Resilient Food Systems",
+      "Seafood Safety, Quality, and Processing",
+      "Functional Foods and Value-Added Products"
+
+    ],
+    "Track 5 – Engineering, Technology, Economics, and Sustainable Development": [
+      "Agricultural, Biosystems, and Bioresource Engineering",
+      "Digital Technologies and Information Systems",
+      "Artificial Intelligence, Robotics, and Automation",
+      "Precision Agriculture and Intelligent Systems",
+      "Machinery Design, Development, and Mechanization",
+      "Renewable Energy and Engineering Applications",
+      "Technology Innovation and Commercialization",
+      "Agricultural and Resource Economics",
+      "Agribusiness, Entrepreneurship, and Value Chain Development",
+      "Agricultural Extension, Education, and Communication",
+      "Technology Transfer and Adoption",
+      "Social Sciences and Community Development",
+      "Policy, Governance, and Institutional Development",
+      "Socioeconomic Impact and Sustainable Development"
+    ]
+  }

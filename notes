@@ -1,4 +1,4 @@
-npm run dev -- -H 127.0.0.1 -p 3000 start Frontend service
+npm run dev -- -H 127.0.0.1 -p 3006 start Frontend service
 xztlwzvtsadoqwag
 MAIL_SERVER=smtp.gmail.com
 MAIL_PORT=587
@@ -86,21 +86,26 @@ Options -Indexes -MultiViews
     RewriteEngine On
     RewriteBase /
 
-    # Next.js RSC prefetch: /about/__next.about.__PAGE__.txt -> /about/__next.about/__PAGE__.txt
+    # Forward API requests to Gunicorn.    # Forward API requests to Flask via PHP proxy.
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteRule ^api(/.*)?$ /api-proxy.php [L,QSA]
+
+    # Next.js RSC prefetch
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^(.+)/(__next\.[^/.]+)\.(.+\.txt)$ $1/$2/$3 [L]
 
     RewriteCond %{REQUEST_FILENAME} -f
     RewriteRule ^ - [L]
+
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteCond %{REQUEST_FILENAME}/index.html -f
     RewriteRule ^ - [L]
+
     RewriteCond %{DOCUMENT_ROOT}/$1.html -f
     RewriteRule ^(.+?)/$ /$1.html [L]
+
     RewriteCond %{DOCUMENT_ROOT}/$1.html -f
     RewriteRule ^(.+?)$ /$1.html [L]
-    RewriteCond %{REQUEST_URI} ^/api(/.*)?$ [NC]
-    RewriteRule ^api(/.*)?$ http://127.0.0.1:5100/api$1 [P,L,QSA]
 </IfModule>
 
 ErrorDocument 404 /404.html
@@ -108,7 +113,7 @@ ErrorDocument 404 /404.html
 # php -- BEGIN cPanel-generated handler, do not edit
 # Set the “ea-php82” package as the default “PHP” programming language.
 <IfModule mime_module>
-  AddHandler application/x-httpd-ea-php82 .php .php8 .phtml
+    AddHandler application/x-httpd-ea-php82 .php .php8 .phtml
 </IfModule>
 # php -- END cPanel-generated handler, do not edit
 

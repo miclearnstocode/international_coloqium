@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FaChartBar, FaChartLine, FaChartPie, FaCheckCircle, FaHourglassHalf, FaPaperPlane, FaTimesCircle } from "react-icons/fa";
+import Link from "next/link";
 import { useEvaluatorSubmissions, type Submission } from "./useEvaluatorSubmissions";
 
 const overviewPanel = "min-w-0 rounded-2xl border border-[#0A2540]/10 bg-white p-4 shadow-sm sm:p-5";
@@ -228,7 +229,12 @@ export default function EvaluatorOverviewPage() {
   if (loaded) return (
     <>
       {error && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Could not refresh the overview. Showing the last synced totals.</p>}
-      <EvaluationOverview submissions={submissions} />
+      {submissions.some((item) => item.track_changes.some((change) => change.status !== "pending")) && (
+        <Link href="/evaluator/submissions#track-change-notifications" className="block rounded-xl border border-sky-200 bg-white p-4 font-semibold underline">
+          View your track-change decision notifications
+        </Link>
+      )}
+      <EvaluationOverview submissions={submissions.filter((item) => item.assigned)} />
     </>
   );
 

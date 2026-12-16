@@ -237,6 +237,9 @@ export default function MasterOverviewPage() {
   if (loaded) return (
     <>
       {error && <p role="status" className="rounded-lg border border-[#D5A54D]/45 bg-[#F0C674]/20 p-4 text-sm text-[#0A2540]">Could not refresh the overview. Showing the last synced totals.</p>}
+      <Link href="/master/track-change-requests" className={overviewLink + " w-fit"}>
+        Review track-change requests <FaArrowRight aria-hidden />
+      </Link>
       <MasterOverview submissions={submissions} scientificTracks={tracks} />
     </>
   );
