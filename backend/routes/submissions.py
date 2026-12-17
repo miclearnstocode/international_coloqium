@@ -4,13 +4,14 @@ from uuid import UUID
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-import os, re, tempfile, traceback
+import os, re, tempfile
 from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.utils import secure_filename
 from google_drive import extract_file_id, set_drive_file_trashed, upload_file_to_drive, trash_file_from_drive
 from models import db, AbstractEvaluatorDecision, AbstractPaymentProof, AbstractSubmission, AbstractSubmissionRequest, SUC, Track
 from utils.pdf import generate_abstract_pdf
 from utils.decorators import master_or_admin_required, super_admin_required
+from utils.errors import internal_error_response
 
 submissions_bp = Blueprint('submissions', __name__)
 
@@ -99,7 +100,7 @@ def submit_paper():
             "status": "pending"
         }), 200
         
-    except Exception as e:
+    except Exception:
         db.session.rollback()
         for file_path in temp_files:
             try:
@@ -108,7 +109,7 @@ def submit_paper():
         if temp_dir and os.path.exists(temp_dir):
             try: os.rmdir(temp_dir)
             except: pass
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not submit the paper. Please try again.')
 
 
 
@@ -260,7 +261,9 @@ def update_abstract(submission_id):
         if (submission.status or '').lower() != 'pending':
             return jsonify({"detail": "Only pending submissions can be edited"}), 400
 
-        data = request.get_json() or {}
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send abstract details as JSON"}), 400
 
         required_fields = [
             'selected_track', 'specific_track', 'research_title', 'author',
@@ -372,7 +375,7 @@ def update_abstract(submission_id):
             "warning": warning
         }), 200
 
-    except Exception as e:
+    except Exception:
         if temp_file_path and os.path.exists(temp_file_path):
             os.remove(temp_file_path)
         db.session.rollback()
@@ -380,9 +383,8 @@ def update_abstract(submission_id):
             try:
                 trash_file_from_drive(new_view_url)
             except Exception:
-                traceback.print_exc()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+                current_app.logger.exception('Could not clean up replacement abstract PDF')
+        return internal_error_response('Could not update the abstract. Please try again.')
 
 
 @submissions_bp.route('/api/abstracts/<int:submission_id>', methods=['DELETE', 'OPTIONS'])
@@ -443,7 +445,9 @@ def preview_abstract():
     
     temp_file_path = None
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send abstract details as JSON"}), 400
         
         # REMOVED city_tour_option
         required_fields = [
@@ -474,11 +478,10 @@ def preview_abstract():
             "preview_url": f"data:application/pdf;base64,{pdf_base64}"
         }), 200
         
-    except Exception as e:
+    except Exception:
         if temp_file_path and os.path.exists(temp_file_path):
             os.remove(temp_file_path)
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not generate the abstract preview. Please try again.')
 
 
 @submissions_bp.route('/api/staff/submissions', methods=['GET', 'OPTIONS'])
@@ -515,8 +518,8 @@ def get_all_submissions():
             'created_at': s.created_at.strftime('%Y-%m-%d %H:%M:%S') if s.created_at else None
         } for s in submissions]
         return jsonify(result), 200
-    except Exception as e:
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load submissions. Please try again.')
 
 @submissions_bp.route('/api/staff/submissions/<int:submission_id>/status', methods=['PUT', 'OPTIONS'])
 @super_admin_required
@@ -524,7 +527,9 @@ def update_submission_status(submission_id):
     if request.method == 'OPTIONS':
         return jsonify({})
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send status details as JSON"}), 400
         new_status = data.get('status')
         if new_status not in ['pending', 'accepted', 'rejected']:
             return jsonify({"detail": "Invalid status"}), 400
@@ -540,9 +545,9 @@ def update_submission_status(submission_id):
             submission.status = new_status
         db.session.commit()
         return jsonify({"message": "Status updated successfully", "status": submission.status}), 200
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not update the submission status. Please try again.')
 
 
 
@@ -585,5 +590,5 @@ def get_my_submissions(user_id):
             'payment_proof_drive_file_id': proof.drive_file_id if proof else None,
         } for s, proof in submissions]
         return jsonify(result), 200
-    except Exception as e:
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load your submissions. Please try again.')

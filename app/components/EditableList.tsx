@@ -3,7 +3,7 @@
 import { useContent } from "@/app/context/ContentContext";
 import { FaPlus, FaTrash, FaArrowUp, FaArrowDown } from "react-icons/fa";
 
-interface EditableListProps<T = any> {
+interface EditableListProps<T extends Record<string, unknown> = Record<string, unknown>> {
   section: string;
   fallback: T[];
   emptyItem: T;
@@ -20,7 +20,7 @@ interface EditableListProps<T = any> {
   wrapperClassName?: string;
 }
 
-export default function EditableList<T = any>({
+export default function EditableList<T extends Record<string, unknown> = Record<string, unknown>>({
   section,
   fallback,
   emptyItem,
@@ -34,7 +34,7 @@ export default function EditableList<T = any>({
   const { items, isEditMode, isSuperAdmin, updateItems } = useContent();
   const isActive = isEditMode && isSuperAdmin;
 
-  const list: T[] = items?.[section] ?? fallback;
+  const list: T[] = items?.[section]?.map((item) => item as T) ?? fallback;
 
   const setList = (next: T[]) => updateItems(section, next);
 

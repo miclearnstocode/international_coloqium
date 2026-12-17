@@ -101,17 +101,9 @@ export default function AdminNewsEvents() {
       setSaveError(null);
 
       try {
-        const token =
-          typeof window !== "undefined"
-            ? localStorage.getItem("access_token")
-            : null;
-
         const res = await apiFetch("/api/admin/events", {
           method: "GET",
-          headers: {
-            Accept: "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
+          headers: { Accept: "application/json" },
         });
 
         if (!res.ok) {
@@ -214,12 +206,6 @@ export default function AdminNewsEvents() {
     setSaveError(null);
 
     try {
-      const token =
-        typeof window !== "undefined"
-          ? localStorage.getItem("access_token")
-          : null;
-      if (!token) throw new Error("Not authenticated. Please log in again.");
-
       const payload = {
         events: events.map((e) => ({
           ...(isRealId(e.id) ? { id: Number(e.id) } : {}),
@@ -240,7 +226,6 @@ export default function AdminNewsEvents() {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });

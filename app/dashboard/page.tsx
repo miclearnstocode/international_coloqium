@@ -19,18 +19,15 @@ export default function DashboardPage() {
   const [denied, setDenied] = useState(false);
 
   useEffect(() => {
-    if (!localStorage.getItem("access_token")) {
-      router.replace("/login");
-      return;
-    }
-
     const controller = new AbortController();
+    void apiFetch("/api/auth/me").then((response) => {
+      if (!response.ok) router.replace("/login");
+    }).catch(() => router.replace("/login"));
     async function load<T>(path: string, read: (response: Response) => Promise<T>, update: (result: Result<T>) => void) {
       try {
         const response = await apiFetch(path, { cache: "no-store", signal: controller.signal });
         if (controller.signal.aborted) return;
         if (response.status === 401 || response.status === 422) {
-          localStorage.removeItem("access_token");
           router.replace("/login");
           return;
         }

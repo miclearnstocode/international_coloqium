@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { FiLogIn } from "react-icons/fi";
 import { useEffect, useState } from "react";
+import { apiFetch } from "@/app/lib/api";
 
 const navItems = [
   { label: "Home", href: "/" },
@@ -46,31 +47,26 @@ export default function Header({ showNavigation = true }: { showNavigation?: boo
 
   // Check login state on mount, route changes, or storage events
   useEffect(() => {
-    const checkAuth = () => {
-      const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
-      const userStr = typeof window !== "undefined" ? localStorage.getItem("user") : null;
-      if (token && userStr) {
-        try {
-          const u = JSON.parse(userStr);
-          setIsLoggedIn(true);
-          setUserName(u.full_name || u.email || "User");
-        } catch {
-          setIsLoggedIn(true);
-        }
-      } else {
+    const checkAuth = async () => {
+      try {
+        const res = await apiFetch("/api/auth/me");
+        if (!res.ok) throw new Error("Not authenticated");
+        const u = await res.json();
+        localStorage.setItem("user", JSON.stringify(u));
+        setIsLoggedIn(true);
+        setUserName(u.full_name || u.email || "User");
+      } catch {
+        localStorage.removeItem("user");
         setIsLoggedIn(false);
         setUserName(null);
       }
     };
 
-    checkAuth();
-    window.addEventListener("storage", checkAuth);
-    return () => window.removeEventListener("storage", checkAuth);
+    void checkAuth();
   }, [pathname]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
+  const handleLogout = async () => {
+    await apiFetch("/api/logout", { method: "POST" }).catch(() => undefined);
     localStorage.removeItem("user");
     sessionStorage.removeItem("_adminVerified");
     setIsLoggedIn(false);

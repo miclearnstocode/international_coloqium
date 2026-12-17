@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
-import traceback
 from models import PageContent, PageContentItem
 from utils.decorators import super_admin_required
+from utils.errors import internal_error_response
 
 pages_bp = Blueprint('pages', __name__)
 
@@ -35,6 +35,5 @@ def list_admin_pages():
                 "item_count": PageContentItem.query.filter_by(page_slug=p["slug"]).count(),
             })
         return jsonify(result), 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load admin pages. Please try again.')

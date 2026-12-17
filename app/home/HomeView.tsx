@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, type RefObject } from "react";
+import { useState, useEffect, useRef, useCallback, type RefObject } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import Header from "@/app/components/Header";
@@ -16,64 +16,7 @@ import {
 import { ContentProvider, useContent } from "@/app/context/ContentContext";
 import { apiFetch } from "@/app/lib/api";
 import { plenarySpeakers, type Speaker } from "@/app/data/plenarySpeakers";
-
-//  Reusable scroll-reveal hook 
-function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setInView(true);
-        observer.unobserve(el);
-      }
-    }, { threshold: 0.15, ...options });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, inView };
-}
-
-//  Scroll progress hook 
-function useScrollProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const total = rect.height + vh;
-      const passed = vh - rect.top;
-      const p = Math.max(0, Math.min(1, passed / total));
-      setProgress(p);
-    };
-
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  return { ref, progress };
-}
+import { scrollOffsetStyle, useInView, useScrollProgress } from "@/app/hooks/scroll-effects";
 
 //  Page-wide scroll progress bar 
 function ScrollProgressBar() {
@@ -261,14 +204,18 @@ function AbstractPopup({
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const closingRef = useRef(false);
   const autoCloseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeRef = useRef<() => void>(() => {});
+  const onDoneRef = useRef(onDone);
 
-  const clearAuto = () => {
+  const clearAuto = useCallback(() => {
     if (autoCloseRef.current) clearTimeout(autoCloseRef.current);
     autoCloseRef.current = null;
-  };
+  }, []);
 
-  closeRef.current = () => {
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
+  const closePopup = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
     clearAuto();
@@ -277,7 +224,7 @@ function AbstractPopup({
     const backdrop = backdropRef.current;
     const finish = () => {
       setOpen(false);
-      onDone();
+      onDoneRef.current();
     };
     if (!card) return finish();
 
@@ -316,26 +263,25 @@ function AbstractPopup({
       );
     }
     anim.onfinish = finish;
-  };
+  }, [clearAuto, targetRef]);
 
   useEffect(() => {
     const openTimer = setTimeout(() => {
       setOpen(true);
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (!reduceMotion) setConfetti(true);
-      autoCloseRef.current = setTimeout(() => closeRef.current(), POPUP_AUTO_CLOSE_MS);
+      autoCloseRef.current = setTimeout(closePopup, POPUP_AUTO_CLOSE_MS);
     }, 600);
     return () => {
       clearTimeout(openTimer);
       clearAuto();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [clearAuto, closePopup]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key === "Escape") closePopup();
     };
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -344,7 +290,7 @@ function AbstractPopup({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open]);
+  }, [open, closePopup]);
 
   return (
     <>
@@ -373,7 +319,7 @@ function AbstractPopup({
         <div
           ref={backdropRef}
           className="popup-backdrop fixed inset-0 z-100 flex items-center justify-center bg-[#0B2A4A]/50 backdrop-blur-sm p-4"
-          onClick={() => closeRef.current()}
+          onClick={closePopup}
         >
           <div
             ref={cardRef}
@@ -386,7 +332,7 @@ function AbstractPopup({
 
             <button
               type="button"
-              onClick={() => closeRef.current()}
+              onClick={closePopup}
               aria-label="Close"
               className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
             >
@@ -616,9 +562,9 @@ function HomeInner() {
 
   const formatNumber = (num: number) => num.toString().padStart(2, "0");
 
-  const heroReveal = useInView<HTMLDivElement>();
+  const [heroRevealRef, heroRevealInView] = useInView<HTMLDivElement>();
 
-  const heroScroll = useScrollProgress<HTMLElement>();
+  const [heroScrollRef, heroScrollProgress] = useScrollProgress<HTMLElement>();
   const heroScale = useHeroScale();
   const heroCardRef = useRef<HTMLDivElement | null>(null);
   const [popupDone, setPopupDone] = useState(false);
@@ -631,8 +577,8 @@ function HomeInner() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const speakersReveal = useInView<HTMLDivElement>();
-  const speakersScroll = useScrollProgress<HTMLElement>();
+  const [speakersRevealRef, speakersRevealInView] = useInView<HTMLDivElement>();
+  const [speakersScrollRef, speakersScrollProgress] = useScrollProgress<HTMLElement>();
   const [selectedSpeaker, setSelectedSpeaker] = useState<Speaker | null>(null);
   const [previewLogo, setPreviewLogo] = useState<{ src: string; alt: string; caption?: string; wide?: boolean } | null>(null);
 
@@ -665,7 +611,7 @@ function HomeInner() {
   }, [selectedSpeaker]);
 
   const parallaxEnabled = !canEdit;
-  const heroParallax = parallaxEnabled ? (heroScroll.progress - 0.5) * -20 : 0;
+  const heroParallax = parallaxEnabled ? (heroScrollProgress - 0.5) * -20 : 0;
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F5F6FA] font-sans text-[#0B2A4A] overflow-x-hidden">
@@ -815,7 +761,7 @@ function HomeInner() {
 
       {/*  HERO & COUNTDOWN MERGED  */}
       <section
-        ref={heroScroll.ref}
+        ref={heroScrollRef}
         className="relative pt-4 pb-12 lg:pt-8 lg:pb-16 overflow-hidden border-b border-gray-200 flex flex-col justify-between min-h-[calc(100vh-80px)]"
         style={heroScale < 1 ? { zoom: heroScale } : undefined}
       >
@@ -904,8 +850,8 @@ function HomeInner() {
         </div>
 
         <div
-          ref={heroReveal.ref}
-          className={`relative z-10 mx-auto w-full max-w-700 px-4 lg:px-8 flex flex-col justify-between h-full ${heroReveal.inView ? "in-view" : ""}`}
+          ref={heroRevealRef}
+          className={`relative z-10 mx-auto w-full max-w-700 px-4 lg:px-8 flex flex-col justify-between h-full ${heroRevealInView ? "in-view" : ""}`}
           style={{ transform: `translateY(${heroParallax * 0.1}px)` }}>
           {/* Spacer to clear the absolute header elements */}
           <div className="w-full h-40 md:h-56 lg:h-110 shrink-0"></div>
@@ -1064,13 +1010,13 @@ function HomeInner() {
       {/*  PLENARY SPEAKERS  */}
       <section
         id="plenary-speakers"
-        ref={speakersScroll.ref}
+        ref={speakersScrollRef}
         className="py-20 bg-white relative overflow-hidden border-b border-gray-200"
       >
         <div aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-64 w-[60%] rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div
-          ref={speakersReveal.ref}
-          className={`relative max-w-350 mx-auto px-4 lg:px-8 ${speakersReveal.inView ? "in-view" : ""}`}
+          ref={speakersRevealRef}
+          className={`relative max-w-350 mx-auto px-4 lg:px-8 ${speakersRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-12">
             <div className="flex justify-center mb-4 reveal-up">
@@ -1096,7 +1042,7 @@ function HomeInner() {
                 onClick={() => setSelectedSpeaker(speaker)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedSpeaker(speaker); } }}
                 className="premium-card scroll-lift bg-[#F8FBF5] rounded-xl border border-zinc-200 p-6 text-center reveal-up cursor-pointer group"
-                style={{ ["--scroll-y" as any]: parallaxEnabled ? `${(1 - speakersScroll.progress) * (25 - idx * 4)}px` : "0px" }}
+                style={scrollOffsetStyle(parallaxEnabled ? (1 - speakersScrollProgress) * (25 - idx * 4) : 0)}
               >
                 <div className="relative w-32 h-32 mx-auto mb-6 rounded-full overflow-hidden border-4 border-white shadow-lg bg-[#E2E8F0] flex items-center justify-center transition-transform duration-500 group-hover:scale-105">
                   {speaker.img ? (

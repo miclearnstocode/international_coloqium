@@ -1,7 +1,8 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
+import { scrollOffsetStyle, useInView, useScrollProgress } from "@/app/hooks/scroll-effects";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { 
@@ -12,63 +13,6 @@ import {
   FaMoneyBillWave, FaTruck, FaPlane, FaMicroscope, FaUserCheck,
   FaBookOpen, FaPrint, FaLink, FaLaptop 
 } from "react-icons/fa";
-
-//  Reusable scroll-reveal hook 
-function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.15, ...options }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, inView };
-}
-
-//  Scroll progress hook 
-function useScrollProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const total = rect.height + vh;
-      const passed = vh - rect.top;
-      setProgress(Math.max(0, Math.min(1, passed / total)));
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  return { ref, progress };
-}
 
 //  Page-wide scroll progress bar 
 function ScrollProgressBar() {
@@ -106,19 +50,19 @@ export default function AboutPage() {
   const [openAccordion, setOpenAccordion] = useState<number | null>(null);
 
   // Reveal hooks
-  const heroReveal = useInView<HTMLDivElement>();
-  const aboutReveal = useInView<HTMLDivElement>();
-  const glanceReveal = useInView<HTMLDivElement>();
-  const objectivesReveal = useInView<HTMLDivElement>();
-  const attendReveal = useInView<HTMLDivElement>();
-  const hostReveal = useInView<HTMLDivElement>();
-  const committeeReveal = useInView<HTMLDivElement>();
+  const [heroRevealRef, heroRevealInView] = useInView<HTMLDivElement>();
+  const [aboutRevealRef, aboutRevealInView] = useInView<HTMLDivElement>();
+  const [glanceRevealRef, glanceRevealInView] = useInView<HTMLDivElement>();
+  const [objectivesRevealRef, objectivesRevealInView] = useInView<HTMLDivElement>();
+  const [attendRevealRef, attendRevealInView] = useInView<HTMLDivElement>();
+  const [hostRevealRef, hostRevealInView] = useInView<HTMLDivElement>();
+  const [committeeRevealRef, committeeRevealInView] = useInView<HTMLDivElement>();
 
   // Scroll progress hooks
-  const aboutScroll = useScrollProgress<HTMLElement>();
-  const glanceScroll = useScrollProgress<HTMLElement>();
-  const objectivesScroll = useScrollProgress<HTMLElement>();
-  const hostScroll = useScrollProgress<HTMLElement>();
+  const [aboutScrollRef, aboutScrollProgress] = useScrollProgress<HTMLElement>();
+  const [glanceScrollRef, glanceScrollProgress] = useScrollProgress<HTMLElement>();
+  const [objectivesScrollRef, objectivesScrollProgress] = useScrollProgress<HTMLElement>();
+  const [hostScrollRef, hostScrollProgress] = useScrollProgress<HTMLElement>();
 
   const toggleAccordion = (index: number) => {
     setOpenAccordion(openAccordion === index ? null : index);
@@ -447,8 +391,8 @@ export default function AboutPage() {
 
       {/* == PAGE HERO == */}
       <section
-        ref={heroReveal.ref}
-        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroReveal.inView ? "in-view" : ""}`}
+        ref={heroRevealRef}
+        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroRevealInView ? "in-view" : ""}`}
       >
         <div
           aria-hidden
@@ -470,11 +414,11 @@ export default function AboutPage() {
       </section>
 
       {/* == ABOUT CONTENT == */}
-      <section ref={aboutScroll.ref} className="py-16">
+      <section ref={aboutScrollRef} className="py-16">
         <div className="max-w-7xl mx-auto px-6">
           <div
-            ref={aboutReveal.ref}
-            className={`grid grid-cols-1 lg:grid-cols-2 gap-12 items-start ${aboutReveal.inView ? "in-view" : ""}`}
+            ref={aboutRevealRef}
+            className={`grid grid-cols-1 lg:grid-cols-2 gap-12 items-start ${aboutRevealInView ? "in-view" : ""}`}
           >
             {/* Left Content */}
             <div>
@@ -513,7 +457,7 @@ export default function AboutPage() {
             {/* Right Side - Theme, Partner Journal, and Date/Location Stack */}
             <div
               className="relative flex flex-col gap-6 reveal-right stagger-2"
-              style={{ ["--scroll-y" as any]: `${(1 - aboutScroll.progress) * 30}px` }}
+              style={scrollOffsetStyle((1 - aboutScrollProgress) * 30)}
             >
               {/* 1. Symposium Theme Card */}
               <div className="bg-[#0B2A4A] text-white rounded-xl shadow-lg relative p-6 text-center z-10">
@@ -695,12 +639,12 @@ export default function AboutPage() {
       </section>
 
       {/* == SYMPOSIUM AT A GLANCE == */}
-      <section ref={glanceScroll.ref} className="py-16 bg-linear-to-b from-white via-[#F8FBF5] to-white relative overflow-hidden">
+      <section ref={glanceScrollRef} className="py-16 bg-linear-to-b from-white via-[#F8FBF5] to-white relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[70%] rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#76B947]/10 blur-3xl" />
         <div
-          ref={glanceReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${glanceReveal.inView ? "in-view" : ""}`}
+          ref={glanceRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${glanceRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-12 reveal-up">
             <h2 className="text-3xl font-bold text-[#0A2540] uppercase">Symposium at a Glance</h2>
@@ -718,7 +662,7 @@ export default function AboutPage() {
               <div
                 key={idx}
                 className={`premium-card scroll-lift bg-linear-to-b from-[#F7FBF3] to-white rounded-xl border border-zinc-100 p-6 flex flex-col items-center text-center reveal-up stagger-${idx + 1}`}
-                style={{ ["--scroll-y" as any]: `${(1 - glanceScroll.progress) * (20 - idx * 3)}px` }}
+                style={scrollOffsetStyle((1 - glanceScrollProgress) * (20 - idx * 3))}
               >
                 <div className="premium-icon w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm ring-1 ring-[#76B947]/25 mb-3">
                   <span className="text-2xl text-[#1b5e20]">{item.icon}</span>
@@ -733,7 +677,7 @@ export default function AboutPage() {
 
       {/* == OBJECTIVES == */}
       <section
-        ref={objectivesScroll.ref}
+        ref={objectivesScrollRef}
         className="py-16 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden"
       >
         <div
@@ -761,8 +705,8 @@ export default function AboutPage() {
           }}
         />
         <div
-          ref={objectivesReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${objectivesReveal.inView ? "in-view" : ""}`}
+          ref={objectivesRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${objectivesRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-white uppercase reveal-up">Symposium Objectives</h2>
@@ -794,8 +738,8 @@ export default function AboutPage() {
       <section className="py-16 bg-white relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -top-16 right-0 h-56 w-56 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div
-          ref={attendReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${attendReveal.inView ? "in-view" : ""}`}
+          ref={attendRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${attendRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-[#0A2540] uppercase reveal-up">Who Should Attend?</h2>
@@ -818,11 +762,11 @@ export default function AboutPage() {
       </section>
 
       {/* == HOST INSTITUTIONS == */}
-      <section ref={hostScroll.ref} className="py-16 bg-linear-to-b from-[#F8FAFC] via-[#F8FBF5] to-[#F8FAFC] relative overflow-hidden">
+      <section ref={hostScrollRef} className="py-16 bg-linear-to-b from-[#F8FAFC] via-[#F8FBF5] to-[#F8FAFC] relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute top-10 left-10 h-40 w-40 rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div
-          ref={hostReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${hostReveal.inView ? "in-view" : ""}`}
+          ref={hostRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${hostRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-[#0A2540] uppercase reveal-up">About Us</h2>
@@ -837,7 +781,7 @@ export default function AboutPage() {
               <div
                 key={idx}
                 className={`premium-card scroll-lift bg-white rounded-xl border border-zinc-100 p-6 text-center reveal-up stagger-${idx + 1}`}
-                style={{ ["--scroll-y" as any]: `${(1 - hostScroll.progress) * (25 - idx * 4)}px` }}
+                style={scrollOffsetStyle((1 - hostScrollProgress) * (25 - idx * 4))}
               >
                 <div className="relative w-24 h-24 mx-auto mb-4">
                   <Image 
@@ -874,8 +818,8 @@ export default function AboutPage() {
       {/* == ORGANIZING COMMITTEE == */}
       <section className="py-16 bg-white">
         <div
-          ref={committeeReveal.ref}
-          className={`max-w-7xl mx-auto px-6 ${committeeReveal.inView ? "in-view" : ""}`}
+          ref={committeeRevealRef}
+          className={`max-w-7xl mx-auto px-6 ${committeeRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-[#0A2540] uppercase reveal-up">Organizing Committee</h2>

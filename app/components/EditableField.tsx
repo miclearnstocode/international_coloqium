@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import { useContent } from "@/app/context/ContentContext";
 
 // Block-level HTML tags — the wrapper div must be block, not inline span,
@@ -55,7 +55,6 @@ export default function EditableField({
   // ── VIEW MODE ──────────────────────────────────────────────────────────────
   if (!isActive) {
     // Use createElement so `Tag` can be any HTML element string.
-    const { createElement } = require("react");
     return createElement(Tag, { className }, value);
   }
 
@@ -81,7 +80,7 @@ export default function EditableField({
   const WrapperTag = isBlock ? "div" : "span";
   // Render arbitrary intrinsic tags without selecting an incompatible SVG ref
   // type from the JSX intrinsic-element union.
-  const EditableTag = Tag as React.ElementType<any>;
+  const EditableTag = Tag as React.ElementType;
 
   return (
     <WrapperTag

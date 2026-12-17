@@ -3,69 +3,13 @@ import Image from "next/image";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { scrollOffsetStyle, useInView, useScrollProgress } from "@/app/hooks/scroll-effects";
 import { 
   FaRegCheckCircle, 
   FaRegPaperPlane, 
   FaFileAlt
 } from "react-icons/fa";
-
-//  Reusable scroll-reveal hook 
-function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.15, ...options }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, inView };
-}
-
-//  Scroll progress hook 
-function useScrollProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const total = rect.height + vh;
-      const passed = vh - rect.top;
-      setProgress(Math.max(0, Math.min(1, passed / total)));
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  return { ref, progress };
-}
 
 //  Page-wide scroll progress bar 
 function ScrollProgressBar() {
@@ -101,13 +45,13 @@ function ScrollProgressBar() {
 
 export default function ScientificTracks() {
   // Reveal hooks
-  const heroReveal = useInView<HTMLDivElement>();
-  const tracksReveal = useInView<HTMLDivElement>();
-  const ctaReveal = useInView<HTMLDivElement>();
+  const [heroRevealRef, heroRevealInView] = useInView<HTMLDivElement>();
+  const [tracksRevealRef, tracksRevealInView] = useInView<HTMLDivElement>();
+  const [ctaRevealRef, ctaRevealInView] = useInView<HTMLDivElement>();
 
   // Scroll progress hooks
-  const heroScroll = useScrollProgress<HTMLElement>();
-  const tracksScroll = useScrollProgress<HTMLElement>();
+  const [heroScrollRef, heroScrollProgress] = useScrollProgress<HTMLElement>();
+  const [tracksScrollRef, tracksScrollProgress] = useScrollProgress<HTMLElement>();
 
 
   const checkColors = {
@@ -396,8 +340,8 @@ export default function ScientificTracks() {
 
       {/* == PAGE HERO == */}
       <section
-        ref={heroScroll.ref}
-        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroReveal.inView ? "in-view" : ""}`}
+        ref={heroScrollRef}
+        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroRevealInView ? "in-view" : ""}`}
       >
         <div
           aria-hidden
@@ -411,7 +355,7 @@ export default function ScientificTracks() {
         <div
           aria-hidden
           className="absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none opacity-60"
-          style={{ transform: `translateY(${(heroScroll.progress - 0.5) * -30}px)` }}
+          style={{ transform: `translateY(${(heroScrollProgress - 0.5) * -30}px)` }}
         >
           <img
             src="https://res.cloudinary.com/xbloqjom/image/upload/v1794368582/earth.png"
@@ -421,7 +365,7 @@ export default function ScientificTracks() {
         </div>
 
         <div
-          ref={heroReveal.ref} className="max-w-350 mx-auto px-8 py-16 relative z-10">
+          ref={heroRevealRef} className="max-w-350 mx-auto px-8 py-16 relative z-10">
           <h1 className="text-5xl font-bold text-[#0A2540] mb-4 reveal-up stagger-1">
             Scientific Tracks
           </h1>
@@ -434,13 +378,13 @@ export default function ScientificTracks() {
       </section>
 
       {/* == OUR SCIENTIFIC TRACKS == */}
-      <section ref={tracksScroll.ref} className="py-20 relative overflow-hidden">
+      <section ref={tracksScrollRef} className="py-20 relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[70%] rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#76B947]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-1/3 left-0 h-56 w-56 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div
-          ref={tracksReveal.ref}
-          className={`relative max-w-350 mx-auto px-8 ${tracksReveal.inView ? "in-view" : ""}`}
+          ref={tracksRevealRef}
+          className={`relative max-w-350 mx-auto px-8 ${tracksRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-16">
             <h2 className="text-3xl font-bold text-[#0A2540] uppercase reveal-up">
@@ -455,7 +399,7 @@ export default function ScientificTracks() {
                 key={track.id}
                 track={track}
                 index={idx}
-                scrollProgress={tracksScroll.progress}
+                scrollProgress={tracksScrollProgress}
               />
             ))}
           </div>
@@ -466,7 +410,7 @@ export default function ScientificTracks() {
                 key={track.id}
                 track={track}
                 index={idx + 3}
-                scrollProgress={tracksScroll.progress}
+                scrollProgress={tracksScrollProgress}
               />
             ))}
           </div>
@@ -475,8 +419,8 @@ export default function ScientificTracks() {
 
       {/* == SUBMIT CTA == */}
       <section
-        ref={ctaReveal.ref}
-        className={`pb-20 relative overflow-hidden ${ctaReveal.inView ? "in-view" : ""}`}
+        ref={ctaRevealRef}
+        className={`pb-20 relative overflow-hidden ${ctaRevealInView ? "in-view" : ""}`}
       >
         <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-40 w-40 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-40 w-40 rounded-full bg-[#4FC3F7]/10 blur-3xl" />
@@ -530,10 +474,10 @@ function TrackCard({
   return (
     <div
       className={`track-card scroll-lift bg-white rounded-xl border border-zinc-100 p-8 flex flex-col reveal-up stagger-${(index % 6) + 1}`}
-      style={{
-        ["--scroll-y" as any]: `${(1 - scrollProgress) * (25 - index * 3)}px`,
-        ["--glow" as any]: track.glowColor,
-      }}
+      style={Object.assign(
+        scrollOffsetStyle((1 - scrollProgress) * (25 - index * 3)),
+        { "--glow": track.glowColor },
+      )}
     >
       <div className="flex justify-center mb-8">
         <div className="track-icon-bubble w-24 h-24 rounded-full bg-[#F2F9FF] p-2 flex items-center justify-center ring-1 ring-[#4FC3F7]/20">

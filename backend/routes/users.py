@@ -1,11 +1,11 @@
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 import re
-import traceback
 from sqlalchemy.exc import IntegrityError
 from .auth import bcrypt
 from models import db, EvaluatorAssignment, Track, User
 from utils.decorators import super_admin_required
+from utils.errors import internal_error_response
 
 users_bp = Blueprint('users', __name__)
 
@@ -43,9 +43,8 @@ def list_users():
             "stats": stats,
             "tracks": [{"track_id": track.track_id, "track_name": track.track_name} for track in tracks],
         }), 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load users. Please try again.')
 
 
 def find_track(track_id):
@@ -110,7 +109,9 @@ def update_user(user_id):
         return jsonify({})
     try:
         current_user_id = int(get_jwt_identity())
-        data = request.get_json() or {}
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send user updates as JSON"}), 400
 
         user = db.session.get(User, user_id, with_for_update=True)
         if not user:
@@ -156,10 +157,9 @@ def update_user(user_id):
             "message": "User updated successfully",
             "user": {**user.to_dict(), "track_id": track_id},
         }), 200
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not update the user. Please try again.')
 
 
 

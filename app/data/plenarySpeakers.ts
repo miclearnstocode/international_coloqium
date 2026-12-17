@@ -10,7 +10,7 @@ export interface Speaker {
 export const plenarySpeakers: Speaker[] = [
   {
     name: "Fika Yuliza Purba",
-    role: "Plenary Speaker",
+    role: "HIDDEN DISEASES, RESILIENT FARMS: LESSONS FROM THE TROPICAL SMALLHOLDER DAIRY",
     org: "Hasanuddin University",
     country: "Indonesia",
     img: "/plenaryspeaker/Dr Purba.png",
@@ -63,5 +63,13 @@ export const plenarySpeakers: Speaker[] = [
     country: "Taiwan",
     img: "plenaryspeaker/Dr Albarico.png",
     bionote: "Dr. Frank Paolo Jay B. Albarico is an Assistant Professor at the Institute of Aquatic Science and Technology, National Kaohsiung University of Science and Technology (NKUST), Taiwan. He earned his Ph.D. in Aquatic Science and Technology major in Marine Environmental Engineering from NKUST, where he was a Ph.D. Fellow at the Center for the Study of Sediments and later a Postdoctoral Research Fellow at the Sustainable Environment Research Center. His expertise spans marine ecology, marine pollution, and environmental chemistry. His current research focuses on the chemical speciation, biokinetics, and trophodynamics of trace metals, rare-earth elements, PAHs, PAEs, alkylphenols, and microplastics in estuaries and coasts. He pioneered practical size-, density-, and taxon-specific plankton fractionation techniques to advance bioaccumulation and trophodynamic models. Dr. Albarico is a Regular Member of the National Research Council of the Philippines, as well as the Society of Wetland Scientists and the International Society for Ecological Modelling. He serves on the Editorial Boards of Scientific Reports, BMC Marine Science, and The Palawan Scientist. Dr. Albarico is the youngest recipient of NKUST’s 2025 Outstanding Research Award for Faculty."
+  },
+  {
+    name: "Justine Bennette H. Millado",
+    role: "Know Your Crop, Know Your Enemy: Two Halves of Precision Crop Defense",
+    org: "Department of Pest Management at Visayas State University",
+    country: "Philippines",
+    img: "plenaryspeaker/Dr Millado.png",
+    bionote: "Justine Bennette H. Millado is currently an Assistant Professor IV in the Department of Pest Management at Visayas State University. She holds a Doctor of Agricultural Science in the Asia Advanced Agriculture and Data Science program (AAAD) from Nagoya University, Japan in 2021, and a Master of Science in Entomology and Veterinary Medicine from the University of the Philippines Los Baños in 2016. Dr. Millado is a leading researcher in sustainable pest management, particularly for coconut ang vegetables, heading multiple internal, DOST, and ACIAR-funded projects focused on biological and ecological approaches for pest control, evaluation and mass production of biological control agents. She is also a published author and resource speaker, and established the Beneficials and Biocontrol Laboratory (B2L) in VSU. She currently serves as a technical consultant for bio efficacy of veterinary products for the Fertilizer and Pesticide Authority of the Department of Agriculture.  Recently, she was named as a National Winner of the Gawad Pagasa of the Philippine Civil Service Commission’s Gawad Lingkod Bayani 2026."
   },
 ];

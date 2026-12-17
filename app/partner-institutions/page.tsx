@@ -5,7 +5,8 @@ import Link from "next/link";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import UnderDevelopment from "../components/UnderDevelopment";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { scrollOffsetStyle, useInView, useScrollProgress } from "@/app/hooks/scroll-effects";
 import { FaArrowRight, FaBuilding, FaStar, FaHandshake, FaBookOpen } from "react-icons/fa";
 
 interface Institution {
@@ -14,61 +15,6 @@ interface Institution {
   shortName?: string;
   location?: string;
   role?: string;
-}
-
-function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.15, ...options }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, inView };
-}
-
-function useScrollProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const total = rect.height + vh;
-      const passed = vh - rect.top;
-      setProgress(Math.max(0, Math.min(1, passed / total)));
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  return { ref, progress };
 }
 
 function ScrollProgressBar() {
@@ -104,19 +50,19 @@ function ScrollProgressBar() {
 
 export default function PartnerInstitutionsPage() {
   // Reveal hooks
-  const heroReveal = useInView<HTMLDivElement>();
-  const journalReveal = useInView<HTMLDivElement>(); // New Hook for Journal
-  const hostReveal = useInView<HTMLDivElement>();
-  const coHostReveal = useInView<HTMLDivElement>();
-  const partnerReveal = useInView<HTMLDivElement>();
-  const sponsorReveal = useInView<HTMLDivElement>();
-  const ctaReveal = useInView<HTMLDivElement>();
+  const [heroRevealRef, heroRevealInView] = useInView<HTMLDivElement>();
+  const [journalRevealRef, journalRevealInView] = useInView<HTMLDivElement>(); // New Hook for Journal
+  const [hostRevealRef, hostRevealInView] = useInView<HTMLDivElement>();
+  const [coHostRevealRef, coHostRevealInView] = useInView<HTMLDivElement>();
+  const [partnerRevealRef, partnerRevealInView] = useInView<HTMLDivElement>();
+  const [sponsorRevealRef, sponsorRevealInView] = useInView<HTMLDivElement>();
+  const [ctaRevealRef, ctaRevealInView] = useInView<HTMLDivElement>();
 
   // Scroll progress hooks
-  const heroScroll = useScrollProgress<HTMLElement>();
-  const hostScroll = useScrollProgress<HTMLElement>();
-  const coHostScroll = useScrollProgress<HTMLElement>();
-  const partnerScroll = useScrollProgress<HTMLElement>();
+  const [heroScrollRef, heroScrollProgress] = useScrollProgress<HTMLElement>();
+  const [hostScrollRef, hostScrollProgress] = useScrollProgress<HTMLElement>();
+  const [coHostScrollRef, coHostScrollProgress] = useScrollProgress<HTMLElement>();
+  const [partnerScrollRef, partnerScrollProgress] = useScrollProgress<HTMLElement>();
   
   const [showDevModal, setShowDevModal] = useState(false);
 
@@ -300,8 +246,8 @@ export default function PartnerInstitutionsPage() {
 
       {/* == PAGE HERO == */}
       <section
-        ref={heroScroll.ref}
-        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroReveal.inView ? "in-view" : ""}`}
+        ref={heroScrollRef}
+        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroRevealInView ? "in-view" : ""}`}
       >
         <div
           aria-hidden
@@ -313,7 +259,7 @@ export default function PartnerInstitutionsPage() {
         />
 
         <div
-          ref={heroReveal.ref} className="max-w-7xl mx-auto px-6 py-16 relative z-10">
+          ref={heroRevealRef} className="max-w-7xl mx-auto px-6 py-16 relative z-10">
 
           <h1 className="text-5xl font-bold text-[#0A2540] mb-4 reveal-up stagger-1">
             Partners &amp; Collaborating Institutions
@@ -326,11 +272,11 @@ export default function PartnerInstitutionsPage() {
       </section>
 
       {/* == JOURNAL PROVIDER == */}
-      <section 
-        ref={journalReveal.ref} 
-        className={`py-12 relative overflow-hidden ${journalReveal.inView ? "in-view" : ""}`}
+      <section
+        ref={journalRevealRef}
+        className={`py-12 relative overflow-hidden ${journalRevealInView ? "in-view" : ""}`}
       >
-        <div ref={journalReveal.ref} className="max-w-5xl mx-auto px-6">
+        <div ref={journalRevealRef} className="max-w-5xl mx-auto px-6">
           
           {/* Custom Pill Header */}
           <div className="relative flex justify-center mb-6 reveal-up z-10">
@@ -395,12 +341,12 @@ export default function PartnerInstitutionsPage() {
       </section>
 
       {/* == HOST INSTITUTION == */}
-      <section ref={hostScroll.ref} className="py-12 relative overflow-hidden">
+      <section ref={hostScrollRef} className="py-12 relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[70%] rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#76B947]/10 blur-3xl" />
         <div
-          ref={hostReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${hostReveal.inView ? "in-view" : ""}`}
+          ref={hostRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${hostRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-8 reveal-up">
             <h2 className="text-2xl font-bold text-[#0A2540] uppercase">Organized by</h2>
@@ -452,11 +398,11 @@ export default function PartnerInstitutionsPage() {
       </section>
 
       {/* == CO-HOST INSTITUTIONS == */}
-      <section ref={coHostScroll.ref} className="py-12 bg-white relative overflow-hidden">
+      <section ref={coHostScrollRef} className="py-12 bg-white relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-56 w-[60%] rounded-full bg-[#76B947]/8 blur-3xl" />
         <div
-          ref={coHostReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${coHostReveal.inView ? "in-view" : ""}`}
+          ref={coHostRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${coHostRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-8">
             <h2 className="text-2xl font-bold text-[#0A2540] uppercase reveal-up">
@@ -473,7 +419,7 @@ export default function PartnerInstitutionsPage() {
               <div
                 key={idx}
                 className="premium-card scroll-lift bg-[#F8FBF5] rounded-xl border border-zinc-200 p-6 text-center"
-                style={{ ["--scroll-y" as any]: `${(1 - coHostScroll.progress) * (25 - idx * 4)}px` }}
+                style={scrollOffsetStyle((1 - coHostScrollProgress) * (25 - idx * 4))}
               >
                 <div className="logo-bubble relative w-24 h-24 mx-auto mb-4">
                   <Image
@@ -509,10 +455,10 @@ export default function PartnerInstitutionsPage() {
       </section>
 
       {/* == OTHER INSTITUTIONAL PARTNERS == */}
-      <section ref={partnerScroll.ref} className="py-12 bg-white">
+      <section ref={partnerScrollRef} className="py-12 bg-white">
         <div
-          ref={partnerReveal.ref}
-          className={`max-w-7xl mx-auto px-6 ${partnerReveal.inView ? "in-view" : ""}`}
+          ref={partnerRevealRef}
+          className={`max-w-7xl mx-auto px-6 ${partnerRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-8">
             <h2 className="text-2xl font-bold text-[#0A2540] uppercase reveal-up">
@@ -527,7 +473,7 @@ export default function PartnerInstitutionsPage() {
                 <div
                   key={idx}
                   className="premium-card scroll-lift bg-[#F8FBF5] rounded-xl border border-zinc-200 p-6 text-center w-full sm:w-1/2 lg:w-1/4 max-w-xs"
-                  style={{ ["--scroll-y" as any]: `${(1 - partnerScroll.progress) * (20 - idx * 2)}px` }}
+                  style={scrollOffsetStyle((1 - partnerScrollProgress) * (20 - idx * 2))}
                 >
                   <div className="logo-bubble relative w-24 h-24 mx-auto mb-3">
                     <Image
@@ -579,7 +525,7 @@ export default function PartnerInstitutionsPage() {
       </section>
 
       {/* == SPONSORS == */}
-      <section ref={sponsorReveal.ref} className={`py-12 bg-linear-to-b from-[#F8FBF5] via-white to-[#F8FAFC] relative overflow-hidden ${sponsorReveal.inView ? "in-view" : ""}`}>
+      <section ref={sponsorRevealRef} className={`py-12 bg-linear-to-b from-[#F8FBF5] via-white to-[#F8FAFC] relative overflow-hidden ${sponsorRevealInView ? "in-view" : ""}`}>
         <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-40 w-40 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-40 w-40 rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div className="relative max-w-7xl mx-auto px-6">
@@ -646,8 +592,8 @@ export default function PartnerInstitutionsPage() {
 
       {/* == BECOME A PARTNER == */}
       <section
-        ref={ctaReveal.ref}
-        className={`py-16 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden ${ctaReveal.inView ? "in-view" : ""}`}
+        ref={ctaRevealRef}
+        className={`py-16 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden ${ctaRevealInView ? "in-view" : ""}`}
       >
         <div
           aria-hidden

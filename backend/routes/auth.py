@@ -6,10 +6,12 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import (
     create_access_token, create_refresh_token, jwt_required, get_jwt_identity,
+    set_access_cookies, set_refresh_cookies, unset_jwt_cookies,
 )
 from datetime import timedelta
 from models import db, User
 from utils.login_rate_limit import consume_login_attempt
+from utils.errors import internal_error_response
 
 auth_bp = Blueprint('auth', __name__)
 bcrypt = Bcrypt()
@@ -22,17 +24,30 @@ def register():
     if request.method == 'OPTIONS':
         return jsonify({})
     try:
-        data = request.get_json()
-        if not data.get('full_name') or not data.get('email') or not data.get('password'):
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send registration details as JSON"}), 400
+        full_name = data.get('full_name')
+        email = data.get('email')
+        password = data.get('password')
+        if not isinstance(full_name, str) or not isinstance(email, str) or not isinstance(password, str):
             return jsonify({"detail": "All fields are required"}), 400
+        full_name = full_name.strip()
+        email = email.strip().lower()
+        if not full_name or not email or not password:
+            return jsonify({"detail": "All fields are required"}), 400
+        if len(full_name) > 100 or len(email) > 100 or not EMAIL_PATTERN.fullmatch(email):
+            return jsonify({"detail": "Enter a valid full name and email address"}), 400
+        if len(password.encode('utf-8')) > 72:
+            return jsonify({"detail": "Password is too long"}), 400
 
-        if User.query.filter_by(email=data['email']).first():
+        if User.query.filter_by(email=email).first():
             return jsonify({"detail": "Email already registered"}), 400
 
-        password_hash = bcrypt.generate_password_hash(data['password']).decode('utf-8')
+        password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
         new_user = User(
-            full_name=data['full_name'],
-            email=data['email'],
+            full_name=full_name,
+            email=email,
             password_hash=password_hash,
             role='user',
         )
@@ -40,19 +55,20 @@ def register():
         db.session.commit()
 
         access_token = create_access_token(
-            identity=str(new_user.id), expires_delta=timedelta(days=7)
+            identity=str(new_user.id), expires_delta=timedelta(minutes=15)
         )
-        return jsonify({
+        response = jsonify({
             "message": "User created successfully",
-            "access_token": access_token,
             "user": {
                 "id": new_user.id, "full_name": new_user.full_name,
                 "email": new_user.email, "role": new_user.role,
             },
-        }), 201
-    except Exception as e:
+        })
+        set_access_cookies(response, access_token)
+        return response, 201
+    except Exception:
         db.session.rollback()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not register user. Please try again.')
 
 
 @auth_bp.post('/api/login')
@@ -99,7 +115,7 @@ def login():
             return jsonify({"detail": "Invalid credentials"}), 401
 
         remember_me = bool(data.get('remember_me', False))
-        access_expiry = timedelta(days=30) if remember_me else timedelta(days=7)
+        access_expiry = timedelta(minutes=15)
         refresh_expiry = timedelta(days=60) if remember_me else timedelta(days=14)
 
         access_token = create_access_token(
@@ -108,15 +124,16 @@ def login():
         refresh_token = create_refresh_token(
             identity=str(user.id), expires_delta=refresh_expiry
         )
-        return jsonify({
+        response = jsonify({
             "message": "Login successful",
-            "access_token": access_token,
-            "refresh_token": refresh_token,
             "user": {
                 "id": user.id, "full_name": user.full_name,
                 "email": user.email, "role": user.role,
             },
-        }), 200
+        })
+        set_access_cookies(response, access_token)
+        set_refresh_cookies(response, refresh_token)
+        return response, 200
     except Exception:
         current_app.logger.exception('Login failed')
         return jsonify({'detail': 'Sign-in is temporarily unavailable.'}), 500
@@ -130,11 +147,13 @@ def refresh_token():
     try:
         user_id = get_jwt_identity()
         new_access_token = create_access_token(
-            identity=str(user_id), expires_delta=timedelta(days=7)
+            identity=str(user_id), expires_delta=timedelta(minutes=15)
         )
-        return jsonify({"access_token": new_access_token}), 200
-    except Exception as e:
-        return jsonify({"detail": str(e)}), 500
+        response = jsonify({"message": "Access token refreshed"})
+        set_access_cookies(response, new_access_token)
+        return response, 200
+    except Exception:
+        return internal_error_response('Could not refresh the session. Please log in again.')
 
 
 @auth_bp.route('/api/auth/me', methods=['GET', 'OPTIONS'])
@@ -148,5 +167,15 @@ def get_current_user():
         if not user:
             return jsonify({"detail": "User not found"}), 404
         return jsonify(user.to_dict()), 200
-    except Exception as e:
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load the current user. Please try again.')
+
+
+@auth_bp.route('/api/logout', methods=['POST', 'OPTIONS'])
+@jwt_required(optional=True)
+def logout():
+    if request.method == 'OPTIONS':
+        return jsonify({}), 200
+    response = jsonify({"message": "Logged out successfully"})
+    unset_jwt_cookies(response)
+    return response, 200

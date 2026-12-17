@@ -229,7 +229,7 @@ function getFieldLabel(key: string): string {
     .join(" ");
 }
 
-function getOrderedItemKeys(item: Record<string, any>, listKey?: string): string[] {
+function getOrderedItemKeys(item: Record<string, unknown>, listKey?: string): string[] {
   let keys = Object.keys(item);
   
   // Define the required keys based on the list type
@@ -291,7 +291,7 @@ export const ContentEditorView = ({
   isSaving?: boolean;
   saveError?: string | null;
   onFieldChange: (sIdx: number, key: string, value: string) => void;
-  onListItemChange: (sIdx: number, iIdx: number, data: any) => void;
+  onListItemChange: (sIdx: number, iIdx: number, data: Record<string, unknown>) => void;
   onAddListItem: (sIdx: number) => void;
   onDeleteListItem: (sIdx: number, iIdx: number) => void;
   onSave: () => void;
@@ -493,7 +493,7 @@ export const ContentEditorView = ({
                                         </label>
                                         <input
                                           type="text"
-                                          value={item.month || ""}
+                                          value={String(item.month ?? "")}
                                           onChange={(e) =>
                                             onListItemChange(sIdx, iIdx, {
                                               ...item,
@@ -511,7 +511,7 @@ export const ContentEditorView = ({
                                         </label>
                                         <input
                                           type="text"
-                                          value={item.day || ""}
+                                          value={String(item.day ?? "")}
                                           onChange={(e) =>
                                             onListItemChange(sIdx, iIdx, {
                                               ...item,
@@ -542,7 +542,7 @@ export const ContentEditorView = ({
                                               <span className="text-[10px] text-gray-400 font-mono normal-case">{key}</span>
                                             </label>
                                             <IconPicker
-                                              value={value || ""}
+                                              value={typeof value === "string" ? value : ""}
                                               onChange={(newIcon) =>
                                                 onListItemChange(sIdx, iIdx, {
                                                   ...item,
@@ -588,7 +588,7 @@ export const ContentEditorView = ({
                                               <span className="text-[10px] text-gray-400 font-mono normal-case">{key}</span>
                                             </label>
                                             <textarea
-                                              value={value || ""}
+                                              value={typeof value === "string" ? value : ""}
                                               onChange={(e) =>
                                                 onListItemChange(sIdx, iIdx, {
                                                   ...item,
@@ -611,7 +611,7 @@ export const ContentEditorView = ({
                                           </label>
                                           <input
                                             type="text"
-                                            value={value || ""}
+                                            value={typeof value === "string" ? value : ""}
                                             onChange={(e) =>
                                               onListItemChange(sIdx, iIdx, {
                                                 ...item,

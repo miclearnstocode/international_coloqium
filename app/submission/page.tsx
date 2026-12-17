@@ -15,7 +15,7 @@ import {
 } from "react-icons/fa";
 import { apiFetch } from "../lib/api";
 import PaymentProofAction, { PaymentProofPreview } from "./PaymentProofAction";
-import AddAgencyForm from "../components/AddAgencyForm";
+import AddAgencyForm, { type Agency } from "../components/AddAgencyForm";
 import trackData from "@/backend/scientific_tracks.json";
 
 const ABSTRACT_WORD_GUIDELINE = 300;
@@ -58,6 +58,44 @@ type AbstractSubmissionRecord = {
   created_at?: string | null;
 };
 
+type SubmissionFormData = typeof emptyFormData;
+
+function GoogleDriveViewer({ url }: { url: string }) {
+  const patterns = [
+    /\/d\/([a-zA-Z0-9_-]+)/,
+    /id=([a-zA-Z0-9_-]+)/,
+    /open\?id=([a-zA-Z0-9_-]+)/,
+    /\/file\/d\/([a-zA-Z0-9_-]+)/,
+    /([a-zA-Z0-9_-]{25,})/
+  ];
+  const fileId = patterns
+    .map((pattern) => url.match(pattern)?.[1])
+    .find(Boolean)
+    ?.split("?")[0]
+    .split("&")[0];
+
+  if (!fileId) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-center">
+        <FaFilePdf className="text-5xl text-zinc-300 mb-4" />
+        <p className="text-zinc-500">No PDF file available for this submission.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-full h-full">
+      <iframe
+        src={`https://drive.google.com/file/d/${fileId}/preview`}
+        className="w-full h-full border-0 rounded-lg"
+        title="Abstract PDF"
+        allow="autoplay; fullscreen"
+        allowFullScreen
+      />
+    </div>
+  );
+}
+
 export default function AbstractSubmissionPage() {
   const router = useRouter();
 
@@ -66,7 +104,7 @@ export default function AbstractSubmissionPage() {
 
   const [loading, setLoading] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [sucs, setSucs] = useState<any[]>([]);
+  const [sucs, setSucs] = useState<Agency[]>([]);
   const [newCoAuthor, setNewCoAuthor] = useState("");
   const [showCustomAgency, setShowCustomAgency] = useState(false);
   const [customAgency, setCustomAgency] = useState("");
@@ -74,7 +112,7 @@ export default function AbstractSubmissionPage() {
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [updateFeedback, setUpdateFeedback] = useState<{ message: string; warning: boolean } | null>(null);
-  const [submittedData, setSubmittedData] = useState<any>(null);
+  const [submittedData, setSubmittedData] = useState<{ status: string } | null>(null);
   const [previewGenerated, setPreviewGenerated] = useState(false);
   const [mySubmissions, setMySubmissions] = useState<AbstractSubmissionRecord[]>([]);
   const [submissionsLoading, setSubmissionsLoading] = useState(false);
@@ -120,7 +158,6 @@ export default function AbstractSubmissionPage() {
 
   // Fetch user's submissions
   const fetchMySubmissions = useCallback(async () => {
-    setSubmissionsLoading(true);
     try {
       const userStr = localStorage.getItem("user");
       if (!userStr) return;
@@ -135,24 +172,26 @@ export default function AbstractSubmissionPage() {
       }
     } catch (error) {
       console.error("Error fetching submissions", error);
-    } finally {
-      setSubmissionsLoading(false);
     }
   }, []);
 
   // Fetch submissions on mount
   useEffect(() => {
-    fetchMySubmissions();
+    const timeoutId = window.setTimeout(() => {
+      void fetchMySubmissions();
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
   }, [fetchMySubmissions]);
 
-  useEffect(() => {
-    if (view === "submissions") {
-      fetchMySubmissions();
-    }
-  }, [view, fetchMySubmissions]);
+  const showSubmissions = useCallback(async () => {
+    setSubmissionsLoading(true);
+    setView("submissions");
+    await fetchMySubmissions();
+    setSubmissionsLoading(false);
+  }, [fetchMySubmissions]);
 
-  const generatePreview = useCallback(async (data: any) => {
-    const requiredFields = [
+  const generatePreview = useCallback(async (data: SubmissionFormData) => {
+    const requiredFields: (keyof Omit<SubmissionFormData, "co_authors">)[] = [
       'selected_track', 'specific_track', 'research_title', 'author',
       'presenter', 'email_address', 'university_agency', 'address',
       'presentation_type', 'abstract', 'keywords'
@@ -237,14 +276,14 @@ export default function AbstractSubmissionPage() {
     );
   });
 
-  const handleChange = (e: any) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     if (name === "selected_track") {
       setFormData({ ...formData, selected_track: value, specific_track: "" });
       setPreviewGenerated(false);
       setPreviewUrl("");
     } else {
-      setFormData({ ...formData, [name]: value });
+      setFormData({ ...formData, [name as keyof SubmissionFormData]: value });
     }
   };
 
@@ -343,7 +382,7 @@ export default function AbstractSubmissionPage() {
     setShowCustomAgency(false);
     setCustomAgency("");
     setSelectedAgency("");
-    setView("submissions");
+    showSubmissions();
   };
 
   const deleteSubmission = async (submission: AbstractSubmissionRecord) => {
@@ -367,7 +406,7 @@ export default function AbstractSubmissionPage() {
     }
   };
 
-  const handleSubmit = async (e: any) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submissionInFlight.current || showSuccessModal) return;
     if (showCustomAgency) {
@@ -378,13 +417,7 @@ export default function AbstractSubmissionPage() {
     setLoading(true);
 
     try {
-      const token = localStorage.getItem("access_token");
       const userStr = localStorage.getItem("user");
-
-      if (!token) {
-        router.push("/login");
-        return;
-      }
 
       let userId = null;
       if (userStr) {
@@ -460,8 +493,7 @@ export default function AbstractSubmissionPage() {
 
         setTimeout(() => {
           setShowSuccessModal(false);
-          setView("submissions");
-          fetchMySubmissions();
+          showSubmissions();
         }, 2000);
       } else {
         const errorData = await res.json().catch(() => ({}));
@@ -506,75 +538,6 @@ export default function AbstractSubmissionPage() {
 
   const abstractWordCount = formData.abstract.match(/\S+/g)?.length ?? 0;
   const wordsOverGuideline = Math.max(0, abstractWordCount - ABSTRACT_WORD_GUIDELINE);
-
-  // Google Drive PDF Viewer Component
-  const GoogleDriveViewer = ({ url }: { url: string }) => {
-    const [embedUrl, setEmbedUrl] = useState('');
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(false);
-
-    useEffect(() => {
-      const extractFileId = (driveUrl: string) => {
-        const patterns = [
-          /\/d\/([a-zA-Z0-9_-]+)/,
-          /id=([a-zA-Z0-9_-]+)/,
-          /open\?id=([a-zA-Z0-9_-]+)/,
-          /\/file\/d\/([a-zA-Z0-9_-]+)/,
-          /([a-zA-Z0-9_-]{25,})/
-        ];
-        for (let pattern of patterns) {
-          const match = driveUrl.match(pattern);
-          if (match && match[1]) return match[1].split('?')[0].split('&')[0];
-        }
-        return null;
-      };
-
-      if (url) {
-        const fileId = extractFileId(url);
-        if (fileId) {
-          setEmbedUrl(`https://drive.google.com/file/d/${fileId}/preview`);
-          setLoading(false);
-          setError(false);
-        } else {
-          setError(true);
-          setLoading(false);
-        }
-      } else {
-        setError(true);
-        setLoading(false);
-      }
-    }, [url]);
-
-    if (loading) {
-      return (
-        <div className="flex flex-col items-center justify-center h-full text-center">
-          <FaSpinner className="animate-spin text-3xl text-[#1D3D6D] mb-4" />
-          <p className="text-zinc-500">Loading PDF...</p>
-        </div>
-      );
-    }
-
-    if (error || !url) {
-      return (
-        <div className="flex flex-col items-center justify-center h-full text-center">
-          <FaFilePdf className="text-5xl text-zinc-300 mb-4" />
-          <p className="text-zinc-500">No PDF file available for this submission.</p>
-        </div>
-      );
-    }
-
-    return (
-      <div className="relative w-full h-full">
-        <iframe
-          src={embedUrl}
-          className="w-full h-full border-0 rounded-lg"
-          title="Abstract PDF"
-          allow="autoplay; fullscreen"
-          allowFullScreen
-        />
-      </div>
-    );
-  };
 
   return (
     <div className="min-h-screen bg-linear-to-b from-white via-[#F8FBF5] to-white font-sans text-[#0A2540] flex flex-col">
@@ -936,7 +899,7 @@ export default function AbstractSubmissionPage() {
 
               {/* My Submissions Card */}
               <button
-                onClick={() => setView("submissions")}
+                onClick={showSubmissions}
                 className="group bg-white rounded-2xl shadow-sm border border-zinc-200 p-8 text-left hover:shadow-xl hover:border-[#4FC3F7]/40 transition-all"
               >
                 <div className="flex items-start justify-between mb-4">
@@ -958,7 +921,7 @@ export default function AbstractSubmissionPage() {
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-lg font-bold text-[#0A2540]">Recent Submissions</h3>
                   <button
-                    onClick={() => setView("submissions")}
+                    onClick={showSubmissions}
                     className="text-sm font-semibold text-[#1b5e20] hover:text-[#76B947] inline-flex items-center gap-1 transition-colors"
                   >
                     View All <FaChevronRight className="text-xs" />
@@ -1179,10 +1142,10 @@ export default function AbstractSubmissionPage() {
                           ))
                         ) : (
                           <div className="px-4 py-3">
-                            <p className="text-sm text-zinc-500 mb-2">No results found for "{agencySearch}"</p>
+                            <p className="text-sm text-zinc-500 mb-2">No results found for &quot;{agencySearch}&quot;</p>
                             <button type="button" onClick={handleAddCustomAgency}
                               className="inline-flex items-center gap-2 text-sm font-semibold text-[#1b5e20] hover:text-[#76B947] transition-colors">
-                              <FaPlusCircle className="text-xs" /> Add "{agencySearch}" as new agency
+                              <FaPlusCircle className="text-xs" /> Add &quot;{agencySearch}&quot; as new agency
                             </button>
                           </div>
                         )}
@@ -1191,7 +1154,7 @@ export default function AbstractSubmissionPage() {
                             <button type="button" onClick={handleAddCustomAgency}
                               className="w-full text-left px-4 py-3 hover:bg-[#F8FBF5] transition-colors">
                               <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#1b5e20]">
-                                <FaPlusCircle className="text-xs" /> Add "{agencySearch}" as new agency
+                                <FaPlusCircle className="text-xs" /> Add &quot;{agencySearch}&quot; as new agency
                               </span>
                             </button>
                           </div>
@@ -1328,7 +1291,7 @@ export default function AbstractSubmissionPage() {
                   <p className="text-sm text-zinc-500">Track the status of your submitted abstracts</p>
                 </div>
               </div>
-              <button onClick={fetchMySubmissions}
+              <button onClick={showSubmissions}
                 className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-[#0B2A4A] border border-[#0B2A4A] hover:bg-[#0B2A4A] hover:text-white rounded-lg transition-colors">
                 <FaSync className="text-xs" /> Refresh
               </button>
@@ -1342,7 +1305,7 @@ export default function AbstractSubmissionPage() {
               ) : mySubmissions.length === 0 ? (
                 <div className="text-center py-12">
                   <FaExclamationTriangle className="text-4xl text-zinc-300 mx-auto mb-4" />
-                  <p className="text-zinc-500">You haven't submitted any abstracts yet.</p>
+                  <p className="text-zinc-500">You haven&apos;t submitted any abstracts yet.</p>
                   <button onClick={() => {
                     setEditingSubmissionId(null);
                     setFormData(emptyFormData);

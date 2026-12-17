@@ -95,9 +95,6 @@ export default function UsersAndRolesPage() {
   const [createError, setCreateError] = useState("");
   const [createMessage, setCreateMessage] = useState("");
 
-  const token = () =>
-    typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
-
   const fetchUsers = useCallback(async (signal?: AbortSignal) => {
     try {
       const res = await apiFetch("/api/admin/users", { signal });
@@ -199,7 +196,6 @@ export default function UsersAndRolesPage() {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token()}`,
         },
         body: JSON.stringify({
           full_name: editName,

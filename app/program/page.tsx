@@ -1,7 +1,8 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { scrollOffsetStyle, useInView, useScrollProgress } from "@/app/hooks/scroll-effects";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import UnderDevelopment from "../components/UnderDevelopment";
@@ -16,63 +17,6 @@ import {
   FaPlaneArrival, FaShip, FaAward, FaTrophy, FaHandshake, FaUserTie, 
   FaClipboardCheck, FaRegSmileBeam, FaRegHandshake, FaRegStar, FaUsersCog, FaSignOutAlt
 } from "react-icons/fa";
-
-//  Reusable scroll-reveal hook 
-function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.15, ...options }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, inView };
-}
-
-//  Scroll progress hook 
-function useScrollProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const total = rect.height + vh;
-      const passed = vh - rect.top;
-      setProgress(Math.max(0, Math.min(1, passed / total)));
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  return { ref, progress };
-}
 
 //  Page-wide scroll progress bar 
 function ScrollProgressBar() {
@@ -147,18 +91,23 @@ const getIcon = (iconName: string) => {
   return icons[iconName?.toLowerCase()] || <FaRegCircle />;
 };
 
+function getItemText(item: Record<string, unknown>, key: string): string {
+  const value = item[key];
+  return typeof value === "string" ? value : "";
+}
+
 function ProgramPageInner() {
   const [activeDay, setActiveDay] = useState(1);
   const { getField, getList } = useContent();
-  const heroReveal = useInView<HTMLDivElement>();
-  const keyDatesReveal = useInView<HTMLDivElement>();
-  const glanceReveal = useInView<HTMLDivElement>();
-  const scheduleReveal = useInView<HTMLDivElement>();
-  const downloadReveal = useInView<HTMLDivElement>();
-  const heroScroll = useScrollProgress<HTMLElement>();
-  const keyDatesScroll = useScrollProgress<HTMLElement>();
-  const glanceScroll = useScrollProgress<HTMLElement>();
-  const scheduleScroll = useScrollProgress<HTMLElement>();
+  const [heroRevealRef, heroRevealInView] = useInView<HTMLDivElement>();
+  const [keyDatesRevealRef, keyDatesRevealInView] = useInView<HTMLDivElement>();
+  const [glanceRevealRef, glanceRevealInView] = useInView<HTMLDivElement>();
+  const [scheduleRevealRef, scheduleRevealInView] = useInView<HTMLDivElement>();
+  const [downloadRevealRef, downloadRevealInView] = useInView<HTMLDivElement>();
+  const [heroScrollRef, heroScrollProgress] = useScrollProgress<HTMLElement>();
+  const [keyDatesScrollRef, keyDatesScrollProgress] = useScrollProgress<HTMLElement>();
+  const [glanceScrollRef, glanceScrollProgress] = useScrollProgress<HTMLElement>();
+  const [scheduleScrollRef, scheduleScrollProgress] = useScrollProgress<HTMLElement>();
   const keyDatesData = getList('key_dates_items') || [];
   const glanceData = getList('glance_items') || [];
   const day1Schedule = getList('day1_schedule') || [];
@@ -343,8 +292,8 @@ function ProgramPageInner() {
 
       {/* == PAGE HERO == */}
       <section
-        ref={heroScroll.ref}
-        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroReveal.inView ? "in-view" : ""}`}
+        ref={heroScrollRef}
+        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroRevealInView ? "in-view" : ""}`}
       >
         {/* Decorative orbs — green + sky blue */}
         <div
@@ -357,7 +306,7 @@ function ProgramPageInner() {
         />
 
         <div
-          ref={heroReveal.ref}
+          ref={heroRevealRef}
           className="max-w-7xl mx-auto px-6 py-16 relative z-10"
         >
           <h1 className="text-5xl font-bold text-[#0A2540] mb-4 reveal-up stagger-1">
@@ -373,7 +322,7 @@ function ProgramPageInner() {
         {/* Abstract Map Background */}
         <div
           className="absolute right-0 top-0 -bottom-5 w-1/2 opacity-90 pointer-events-none"
-          style={{ transform: `translateY(${(heroScroll.progress - 0.5) * -40}px)` }}
+          style={{ transform: `translateY(${(heroScrollProgress - 0.5) * -40}px)` }}
         >
           <Image 
             src={getField('hero.background_image') || "/images/globe.jpg"} 
@@ -390,7 +339,7 @@ function ProgramPageInner() {
 
       {/* == KEY DATES == */}
       <section
-        ref={keyDatesScroll.ref}
+        ref={keyDatesScrollRef}
         className="py-8 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden"
       >
         {/* Decorative glows — green + gold + sky */}
@@ -410,8 +359,8 @@ function ProgramPageInner() {
           style={{ background: "radial-gradient(40% 40% at 90% 10%, rgba(213,165,77,0.18) 0%, rgba(0,0,0,0) 70%)" }}
         />
         <div
-          ref={keyDatesReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${keyDatesReveal.inView ? "in-view" : ""}`}
+          ref={keyDatesRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${keyDatesRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-6">
             <div className="flex items-center justify-center gap-3 mb-3 reveal-up">
@@ -432,7 +381,7 @@ function ProgramPageInner() {
             </div>
 
             <div className="max-h-80 overflow-y-auto">
-              {keyDatesData.map((item: any, idx: number) => (
+              {keyDatesData.map((item, idx) => (
                 <div 
                   key={idx}
                   className={`keydate-row grid grid-cols-12 px-4 py-3 items-center border-b border-zinc-100 last:border-b-0 ${
@@ -440,14 +389,14 @@ function ProgramPageInner() {
                   }`}
                 >
                   <div className="col-span-3 flex items-center gap-2">
-                    <span className="keydate-icon text-[#76B947] text-sm shrink-0">{getIcon(item.icon)}</span>
-                    <span className="font-bold text-[#0A2540] text-sm">{item.date}</span>
+                    <span className="keydate-icon text-[#76B947] text-sm shrink-0">{getIcon(getItemText(item, "icon"))}</span>
+                    <span className="font-bold text-[#0A2540] text-sm">{getItemText(item, "date")}</span>
                   </div>
                   <div className="col-span-4">
-                    <span className="font-semibold text-gray-700 text-sm">{item.event}</span>
+                    <span className="font-semibold text-gray-700 text-sm">{getItemText(item, "event")}</span>
                   </div>
                   <div className="col-span-5">
-                    <span className="text-sm text-gray-600">{item.description}</span>
+                    <span className="text-sm text-gray-600">{getItemText(item, "description")}</span>
                   </div>
                 </div>
               ))}
@@ -461,14 +410,14 @@ function ProgramPageInner() {
       </section>
 
       {/* == AT A GLANCE == */}
-      <section ref={glanceScroll.ref} className="py-12 relative overflow-hidden bg-white">
+      <section ref={glanceScrollRef} className="py-12 relative overflow-hidden bg-white">
         {/* Ambient palette glows */}
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[70%] rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#76B947]/10 blur-3xl" />
         
         <div
-          ref={glanceReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${glanceReveal.inView ? "in-view" : ""}`}
+          ref={glanceRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${glanceRevealInView ? "in-view" : ""}`}
         >
           <div className="text-center mb-8 reveal-up">
             <h2 className="text-3xl font-bold text-[#0A2540] uppercase">{getField('glance.title')}</h2>
@@ -476,17 +425,17 @@ function ProgramPageInner() {
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            {glanceData.map((item: any, idx: number) => (
+            {glanceData.map((item, idx) => (
               <div
                 key={idx}
                 className={`premium-card scroll-lift bg-linear-to-b from-[#F7FBF3] to-white rounded-xl border border-zinc-100 p-4 flex flex-col items-center text-center reveal-up stagger-${idx + 1}`}
-                style={{ ["--scroll-y" as any]: `${(1 - glanceScroll.progress) * (20 - idx * 3)}px` }}
+                style={scrollOffsetStyle((1 - glanceScrollProgress) * (20 - idx * 3))}
               >
                 <div className="premium-icon w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm ring-1 ring-[#76B947]/25 mb-2">
-                  <span className="text-2xl text-[#1b5e20]">{getIcon(item.icon)}</span>
+                  <span className="text-2xl text-[#1b5e20]">{getIcon(getItemText(item, "icon"))}</span>
                 </div>
-                <span className="text-3xl font-bold text-green-700 mb-1">{item.value}</span>
-                <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">{item.label}</span>
+                <span className="text-3xl font-bold text-green-700 mb-1">{getItemText(item, "value")}</span>
+                <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">{getItemText(item, "label")}</span>
               </div>
             ))}
           </div>
@@ -494,12 +443,12 @@ function ProgramPageInner() {
       </section>
 
       {/* == SCHEDULE == */}
-      <section ref={scheduleScroll.ref} className="pb-12 relative overflow-hidden bg-white">
+      <section ref={scheduleScrollRef} className="pb-12 relative overflow-hidden bg-white">
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[70%] rounded-full bg-[#4FC3F7]/5 blur-3xl" />
         
         <div
-          ref={scheduleReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${scheduleReveal.inView ? "in-view" : ""}`}
+          ref={scheduleRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${scheduleRevealInView ? "in-view" : ""}`}
         >
           {/* Day Tabs */}
           <div className="grid grid-cols-1 md:grid-cols-3 rounded-t-xl overflow-hidden border border-zinc-200 reveal-up">
@@ -535,20 +484,20 @@ function ProgramPageInner() {
             </div>
 
             <div className="max-h-96 overflow-y-auto">
-              {scheduleData.map((row: any, idx: number) => (
+              {scheduleData.map((row, idx) => (
                 <div 
                   key={`${activeDay}-${idx}`}
                   className={`schedule-row grid grid-cols-12 px-4 py-3 items-start border-b border-zinc-100 last:border-b-0 ${idx % 2 === 0 ? 'bg-white' : 'bg-[#F8FBF5]/40'}`}
                 >
-                  <div className="col-span-3 text-xs font-bold text-[#1D3D6D] pt-1">{row.time}</div>
+                  <div className="col-span-3 text-xs font-bold text-[#1D3D6D] pt-1">{getItemText(row, "time")}</div>
                   <div className="col-span-9 flex gap-3">
                     <div className="schedule-icon w-8 h-8 rounded-full bg-[#F2F9FF] text-[#1D3D6D] flex items-center justify-center text-sm shrink-0 border border-[#4FC3F7]/20">
-                      {getIcon(row.icon)}
+                      {getIcon(getItemText(row, "icon"))}
                     </div>
                     <div>
-                      {row.title && <p className="font-bold text-[#0A2540] text-sm mb-0.5">{row.title}</p>}
-                      {row.subtitle && (
-                        <p className="text-xs text-gray-600 whitespace-pre-line leading-relaxed">{row.subtitle}</p>
+                      {getItemText(row, "title") && <p className="font-bold text-[#0A2540] text-sm mb-0.5">{getItemText(row, "title")}</p>}
+                      {getItemText(row, "subtitle") && (
+                        <p className="text-xs text-gray-600 whitespace-pre-line leading-relaxed">{getItemText(row, "subtitle")}</p>
                       )}
                     </div>
                   </div>
@@ -560,7 +509,7 @@ function ProgramPageInner() {
       </section>
 
       {/* == DOWNLOAD & HIGHLIGHTS == */}
-      <section ref={downloadReveal.ref} className={`bg-linear-to-b from-white via-[#F8FBF5] to-white py-12 border-t border-zinc-100 relative overflow-hidden ${downloadReveal.inView ? "in-view" : ""}`}>
+      <section ref={downloadRevealRef} className={`bg-linear-to-b from-white via-[#F8FBF5] to-white py-12 border-t border-zinc-100 relative overflow-hidden ${downloadRevealInView ? "in-view" : ""}`}>
         <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-40 w-40 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-40 w-40 rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div className="relative max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -597,9 +546,9 @@ function ProgramPageInner() {
               <h3 className="text-lg font-bold text-[#0A2540] mb-2 uppercase">{getField('highlights.title')}</h3>
               <div className="w-10 h-1 gold-underline mb-3 rounded-full"></div>
               <ul className="space-y-2">
-                {highlightsData.map((item: any, idx: number) => (
+                {highlightsData.map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2 text-xs text-gray-700">
-                    <FaCheckCircle className="text-[#76B947] mt-0.5 text-sm shrink-0" /> {item.text}
+                    <FaCheckCircle className="text-[#76B947] mt-0.5 text-sm shrink-0" /> {getItemText(item, "text")}
                   </li>
                 ))}
               </ul>

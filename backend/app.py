@@ -2,12 +2,11 @@ from functools import wraps
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from flask_bcrypt import Bcrypt
-from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended import JWTManager, get_jwt_identity, verify_jwt_in_request
 from datetime import timedelta
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
-import os, traceback
+import os
 from routes import ALL_BLUEPRINTS
 from models import (db, User, SUC,)
 
@@ -20,6 +19,13 @@ MAIL_FROM = os.getenv('MAIL_FROM', MAIL_USERNAME)
 MAIL_FROM_NAME = os.getenv('MAIL_FROM_NAME', 'Symposium Portal')
 
 app = Flask(__name__)
+environment = os.getenv('FLASK_ENV', '').lower()
+development = environment not in ('production', 'prod')
+secret_key = os.getenv('SECRET_KEY')
+jwt_secret_key = os.getenv('JWT_SECRET_KEY')
+if development:
+    secret_key = secret_key or 'development-only-secret-change-me'
+    jwt_secret_key = jwt_secret_key or secret_key
 app.config.update(
     MAIL_SERVER=MAIL_SERVER,
     MAIL_PORT=MAIL_PORT,
@@ -28,8 +34,18 @@ app.config.update(
     MAIL_FROM=MAIL_FROM,
     MAIL_FROM_NAME=MAIL_FROM_NAME,
 )
-app.config['SECRET_KEY'] = os.getenv('SECRET_KEY')
-app.config['JWT_SECRET_KEY'] =  os.getenv('JWT_SECRET_KEY')
+if environment in ('production', 'prod') and (not secret_key or not jwt_secret_key):
+    raise RuntimeError('SECRET_KEY and JWT_SECRET_KEY must be configured in production')
+app.config['SECRET_KEY'] = secret_key
+app.config['JWT_SECRET_KEY'] = jwt_secret_key
+app.config['JWT_TOKEN_LOCATION'] = ['cookies', 'headers']
+app.config['JWT_ACCESS_COOKIE_NAME'] = 'access_token'
+app.config['JWT_REFRESH_COOKIE_NAME'] = 'refresh_token'
+app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(minutes=15)
+app.config['JWT_REFRESH_TOKEN_EXPIRES'] = timedelta(days=14)
+app.config['JWT_COOKIE_SECURE'] = os.getenv('COOKIE_SECURE', 'false').lower() == 'true'
+app.config['JWT_COOKIE_SAMESITE'] = os.getenv('COOKIE_SAMESITE', 'Lax')
+app.config['JWT_COOKIE_CSRF_PROTECT'] = os.getenv('COOKIE_CSRF_PROTECT', 'false').lower() == 'true'
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'mysql+pymysql://root:@127.0.0.1:3306/researchdb')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['LOGIN_RATE_LIMIT_PATH'] = os.getenv('LOGIN_RATE_LIMIT_PATH')
@@ -42,12 +58,17 @@ app.config['PAYMENT_PROOF_DIR'] = os.path.abspath(os.getenv(
 )) 
 
 db.init_app(app)     
-bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
 
 # CORS configuration
+cors_origins = os.getenv('CORS_ORIGINS')
+allowed_origins = (
+    [origin.strip() for origin in cors_origins.split(',') if origin.strip()]
+    if cors_origins
+    else ["http://localhost:3006", "http://127.0.0.1:3006", "http://localhost:5000", "http://127.0.0.1:5000", "https://symposium.capsu.edu.ph"]
+)
 CORS(app,
-     origins=["http://localhost:3006", "http://127.0.0.1:3006", "http://localhost:5000", "http://127.0.0.1:5000", "https://symposium.capsu.edu.ph"],
+     origins=allowed_origins,
      supports_credentials=True,
      allow_headers=["Content-Type", "Authorization", "Accept", "X-Requested-With", "Idempotency-Key"],
      expose_headers=["Content-Type", "Authorization"],
@@ -116,53 +137,14 @@ def test_cors():
         return jsonify({})
     return jsonify({"message": "CORS is working!"})
 
-@app.route('/api/register', methods=['POST', 'OPTIONS'])
-def register():
-    if request.method == 'OPTIONS':
-        return jsonify({})
-    try:
-        data = request.get_json()
-        if not data.get('full_name') or not data.get('email') or not data.get('password'):
-            return jsonify({"detail": "All fields are required"}), 400
-        
-        existing_user = User.query.filter_by(email=data['email']).first()
-        if existing_user:
-            return jsonify({"detail": "Email already registered"}), 400
-        
-        password_hash = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-        new_user = User(full_name=data['full_name'], email=data['email'], password_hash=password_hash, role='user')
-        
-        db.session.add(new_user)
-        db.session.commit()
-        
-        access_token = create_access_token(identity=str(new_user.id), expires_delta=timedelta(days=7))
-        
-        return jsonify({ "message": "User created successfully", "access_token": access_token,
-            "user": {"id": new_user.id, "full_name": new_user.full_name, "email": new_user.email, "role": new_user.role}}), 201
-        
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"detail": str(e)}), 500
-
-@app.route('/api/refresh', methods=['POST', 'OPTIONS'])
-@jwt_required(refresh=True)
-def refresh_token():
-    if request.method == 'OPTIONS':
-        return jsonify({}), 200
-    try:
-        user_id = get_jwt_identity()
-        new_access_token = create_access_token(identity=str(user_id), expires_delta=timedelta(days=7))
-        return jsonify({"access_token": new_access_token}), 200
-    except Exception as e:
-        return jsonify({"detail": str(e)}), 500
-
-
 @app.route('/api/sucs/add', methods=['POST', 'OPTIONS'])
 def add_suc():
     if request.method == 'OPTIONS':
         return jsonify({})
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send university/agency details as JSON"}), 400
         name = data.get('name', '').strip()
         region = data.get('region', 'National')
         
@@ -181,9 +163,10 @@ def add_suc():
         
         return jsonify({ "message": "University/Agency added successfully", "id": new_suc.id, "name": new_suc.name}), 201
         
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        return jsonify({"detail": str(e)}), 500
+        app.logger.exception('Could not add university or agency')
+        return jsonify({"detail": "Could not add the university or agency. Please try again."}), 500
 
 @app.route('/api/sucs', methods=['GET', 'OPTIONS'])
 def get_sucs():
@@ -193,25 +176,10 @@ def get_sucs():
         sucs = SUC.query.filter_by(is_active=True).order_by(SUC.name).all()
         result = [{'id': s.id, 'region': s.region, 'name': s.name, 'abbreviation': s.abbreviation} for s in sucs]
         return jsonify(result), 200
-    except Exception as e:
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        app.logger.exception('Could not load universities and agencies')
+        return jsonify({"detail": "Could not load universities and agencies. Please try again."}), 500
 
-
-@app.route('/api/auth/me', methods=['GET', 'OPTIONS'])
-@jwt_required()
-def get_current_user():
-    """Return the currently authenticated user's info."""
-    if request.method == 'OPTIONS':
-        return jsonify({}), 200
-    try:
-        user_id = int(get_jwt_identity())
-        user = User.query.get(user_id)
-        if not user:
-            return jsonify({"detail": "User not found"}), 404
-        return jsonify(user.to_dict()), 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
 
 @app.route("/health", methods=["GET"])
 def health():

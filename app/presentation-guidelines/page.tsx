@@ -4,67 +4,13 @@ import Link from "next/link";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import UnderDevelopment from "../components/UnderDevelopment";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { scrollOffsetStyle, useInView, useScrollProgress } from "@/app/hooks/scroll-effects";
 import { 
   FaFileAlt, FaCheckCircle, FaClock, FaUsers, FaLaptop, 
   FaMicrophone, FaDownload, FaPrint, FaBookOpen, FaFilePowerpoint, 
   FaImage, FaRuler, FaPalette, FaShareAlt, FaEnvelope, FaUserGraduate, FaUniversity 
 } from "react-icons/fa";
-
-function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.15, ...options }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, inView };
-}
-
-function useScrollProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const total = rect.height + vh;
-      const passed = vh - rect.top;
-      setProgress(Math.max(0, Math.min(1, passed / total)));
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  return { ref, progress };
-}
 
 function ScrollProgressBar() {
   const [progress, setProgress] = useState(0);
@@ -98,15 +44,15 @@ function ScrollProgressBar() {
 }
 
 export default function PresentationGuidelinesPage() {
-  const heroReveal = useInView<HTMLDivElement>();
-  const oralReveal = useInView<HTMLDivElement>();
-  const paperReveal = useInView<HTMLDivElement>();
-  const posterReveal = useInView<HTMLDivElement>();
-  const contactReveal = useInView<HTMLDivElement>();
-  const downloadReveal = useInView<HTMLDivElement>();
-  const heroScroll = useScrollProgress<HTMLElement>();
-  const oralScroll = useScrollProgress<HTMLElement>();
-  const posterScroll = useScrollProgress<HTMLElement>();
+  const [heroRevealRef, heroRevealInView] = useInView<HTMLDivElement>();
+  const [oralRevealRef, oralRevealInView] = useInView<HTMLDivElement>();
+  const [paperRevealRef, paperRevealInView] = useInView<HTMLDivElement>();
+  const [posterRevealRef, posterRevealInView] = useInView<HTMLDivElement>();
+  const [contactRevealRef, contactRevealInView] = useInView<HTMLDivElement>();
+  const [downloadRevealRef, downloadRevealInView] = useInView<HTMLDivElement>();
+  const [heroScrollRef, heroScrollProgress] = useScrollProgress<HTMLElement>();
+  const [oralScrollRef, oralScrollProgress] = useScrollProgress<HTMLElement>();
+  const [posterScrollRef, posterScrollProgress] = useScrollProgress<HTMLElement>();
   const [showDevModal, setShowDevModal] = useState(false);
 
   const oralGuidelines = [
@@ -311,8 +257,8 @@ export default function PresentationGuidelinesPage() {
 
       {/* == PAGE HERO == */}
       <section
-        ref={heroScroll.ref}
-        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroReveal.inView ? "in-view" : ""}`}
+        ref={heroScrollRef}
+        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroRevealInView ? "in-view" : ""}`}
       >
         {/* Decorative orbs — green + sky blue */}
         <div
@@ -327,7 +273,7 @@ export default function PresentationGuidelinesPage() {
         {/* Floating image — subtle scroll parallax */}
         <div
           className="hidden md:block absolute top-1/2 right-40 w-125 pointer-events-none z-20"
-          style={{ transform: `translateY(calc(-50% + ${(heroScroll.progress - 0.5) * -30}px))` }}
+          style={{ transform: `translateY(calc(-50% + ${(heroScrollProgress - 0.5) * -30}px))` }}
         >
           <Image
             src="https://res.cloudinary.com/xbloqjom/image/upload/v1794368595/guideline.png"
@@ -340,7 +286,7 @@ export default function PresentationGuidelinesPage() {
         </div>
 
         <div
-          ref={heroReveal.ref} className="max-w-7xl mx-auto px-6 py-16 relative z-10">
+          ref={heroRevealRef} className="max-w-7xl mx-auto px-6 py-16 relative z-10">
 
           <div className="relative z-10">
             <h1 className="text-5xl font-bold text-[#0A2540] mb-4 reveal-up stagger-1">
@@ -358,13 +304,13 @@ export default function PresentationGuidelinesPage() {
       </section>
 
       {/* == GUIDELINES FOR ORAL PRESENTATION == */}
-      <section ref={oralScroll.ref} className="py-16 relative overflow-hidden">
+      <section ref={oralScrollRef} className="py-16 relative overflow-hidden">
         {/* Ambient palette glows */}
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[70%] rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#76B947]/10 blur-3xl" />
         <div
-          ref={oralReveal.ref}
-          className={`relative max-w-7xl mx-auto px-6 ${oralReveal.inView ? "in-view" : ""}`}
+          ref={oralRevealRef}
+          className={`relative max-w-7xl mx-auto px-6 ${oralRevealInView ? "in-view" : ""}`}
         >
           <div className="mb-12">
             <div className="flex items-center gap-3 mb-4 reveal-up">
@@ -383,7 +329,7 @@ export default function PresentationGuidelinesPage() {
               <div
                 key={idx}
                 className={`premium-card scroll-lift bg-linear-to-b from-[#F7FBF3] to-white rounded-xl border border-zinc-100 p-6 reveal-up stagger-${(idx % 6) + 1}`}
-                style={{ ["--scroll-y" as any]: `${(1 - oralScroll.progress) * (20 - idx * 2)}px` }}
+                style={scrollOffsetStyle((1 - oralScrollProgress) * (20 - idx * 2))}
               >
                 <div className="flex items-start gap-4">
                   <div className="premium-icon w-12 h-12 rounded-full bg-white flex items-center justify-center text-[#1b5e20] text-xl shrink-0 ring-1 ring-[#76B947]/25">
@@ -420,7 +366,7 @@ export default function PresentationGuidelinesPage() {
       </section>
 
       {/* == FULL PAPER SUBMISSIONS == */}
-      <section ref={paperReveal.ref} className={`py-16 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden ${paperReveal.inView ? "in-view" : ""}`}>
+      <section ref={paperRevealRef} className={`py-16 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden ${paperRevealInView ? "in-view" : ""}`}>
         {/* Decorative glows — green + gold + sky */}
         <div
           aria-hidden
@@ -493,10 +439,10 @@ export default function PresentationGuidelinesPage() {
       </section>
 
       {/* == GUIDELINES FOR POSTER PRESENTORS == */}
-      <section ref={posterScroll.ref} className="py-16">
+      <section ref={posterScrollRef} className="py-16">
         <div
-          ref={posterReveal.ref}
-          className={`max-w-7xl mx-auto px-6 ${posterReveal.inView ? "in-view" : ""}`}
+          ref={posterRevealRef}
+          className={`max-w-7xl mx-auto px-6 ${posterRevealInView ? "in-view" : ""}`}
         >
           <div className="mb-12">
             <div className="flex items-center gap-3 mb-4 reveal-up">
@@ -523,7 +469,7 @@ export default function PresentationGuidelinesPage() {
                 <div
                   key={idx}
                   className={`premium-card scroll-lift bg-linear-to-b from-[#F7FBF3] to-white rounded-xl border border-zinc-100 p-4 text-center reveal-up stagger-${idx + 1}`}
-                  style={{ ["--scroll-y" as any]: `${(1 - posterScroll.progress) * (20 - idx * 3)}px` }}
+                  style={scrollOffsetStyle((1 - posterScrollProgress) * (20 - idx * 3))}
                 >
                   <div className="premium-icon w-14 h-14 mx-auto mb-2 rounded-full bg-white flex items-center justify-center text-[#1b5e20] text-2xl ring-1 ring-[#76B947]/25">
                     {item.icon}
@@ -573,7 +519,7 @@ export default function PresentationGuidelinesPage() {
                   { icon: <FaPrint />, text: <><strong>Bring a printed poster</strong> for on-site display</> },
                   { icon: <FaClock />, text: <><strong>Mount the poster</strong> 1 hour before the presentation</> },
                   { icon: <FaUserGraduate />, text: <><strong>Include a picture</strong> of yourself so attendees can easily find you</> },
-                  { icon: <FaUniversity />, text: <><strong>Include collaborators' names</strong> and logos of funders or host institution</> },
+                  { icon: <FaUniversity />, text: <><strong>Include collaborators&apos; names</strong> and logos of funders or host institution</> },
                   { icon: <FaShareAlt />, text: <><strong>Share your poster</strong> on social media with #3rdIALSS</> },
                   { icon: <FaPrint />, text: <><strong>Print 15-20 copies</strong> of your poster on bond paper to place beside your mounted poster</> },
                 ].map((item, i) => (
@@ -591,7 +537,7 @@ export default function PresentationGuidelinesPage() {
             <h4 className="font-bold text-[#0A2540] text-lg mb-2">💡 Pro Tips</h4>
             <ul className="space-y-2 text-sm text-gray-700">
               <li>• Consider including a picture of yourself (maybe in the field) so attendees can find you easily.</li>
-              <li>• Don't forget to include names of collaborators and logos of funders or your host institution.</li>
+              <li>• Don&apos;t forget to include names of collaborators and logos of funders or your host institution.</li>
               <li>• Include a web or email address, or a sign-up sheet for people to leave their email address.</li>
               <li>• Upload your poster to SlideShare and share on social media with #3rdIALSS.</li>
             </ul>
@@ -600,7 +546,7 @@ export default function PresentationGuidelinesPage() {
       </section>
 
       {/* == CONTACT SECTION == */}
-      <section ref={contactReveal.ref} className={`py-16 bg-white border-t border-zinc-100 relative overflow-hidden ${contactReveal.inView ? "in-view" : ""}`}>
+      <section ref={contactRevealRef} className={`py-16 bg-white border-t border-zinc-100 relative overflow-hidden ${contactRevealInView ? "in-view" : ""}`}>
         <div aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-56 w-[60%] rounded-full bg-[#76B947]/8 blur-3xl" />
         <div className="relative max-w-7xl mx-auto px-6 text-center">
           <h2 className="text-2xl font-bold text-[#0A2540] mb-4 reveal-up">For Additional Concerns</h2>
@@ -614,7 +560,7 @@ export default function PresentationGuidelinesPage() {
       </section>
 
       {/* == DOWNLOAD GUIDELINES == */}
-      <section ref={downloadReveal.ref} className={`py-16 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden ${downloadReveal.inView ? "in-view" : ""}`}>
+      <section ref={downloadRevealRef} className={`py-16 bg-linear-to-br from-[#0B2A4A] via-[#1D3D6D] to-[#153A61] relative overflow-hidden ${downloadRevealInView ? "in-view" : ""}`}>
         <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-56 w-56 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-56 w-56 rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div className="relative max-w-7xl mx-auto px-6">

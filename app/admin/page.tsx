@@ -231,12 +231,6 @@ export default function AdminPages() {
     setSaveError(null);
 
     try {
-      const token =
-        typeof window !== "undefined"
-          ? localStorage.getItem("access_token")
-          : null;
-      if (!token) throw new Error("Not authenticated. Please log in again.");
-
       const isHotelMapping = selectedPage.slug === "hotel-mapping";
       if (isHotelMapping && !loadedHotelContent) {
         throw new Error("Reload saved Hotel & Mapping content before saving.");
@@ -259,7 +253,6 @@ export default function AdminPages() {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({ updates, items }),
           }
@@ -276,7 +269,6 @@ export default function AdminPages() {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({ items: list.items }),
           }

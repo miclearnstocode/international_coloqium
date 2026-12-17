@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { apiFetch } from "@/app/lib/api";
 import {
   FaSearch,
   FaBell,
@@ -24,14 +25,23 @@ export const AdminHeader = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Load user from localStorage
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("user");
-      if (raw) setUser(JSON.parse(raw));
-    } catch {
-      /* ignore */
-    }
+    let active = true;
+    void apiFetch("/api/auth/me")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const currentUser = await response.json() as CurrentUser;
+        if (!active) return;
+        setUser(currentUser);
+        localStorage.setItem("user", JSON.stringify(currentUser));
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Close dropdown when clicking outside
@@ -45,9 +55,8 @@ export const AdminHeader = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [menuOpen]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
+  const handleLogout = async () => {
+    await apiFetch("/api/logout", { method: "POST" }).catch(() => undefined);
     localStorage.removeItem("user");
     sessionStorage.removeItem("_adminVerified");
     router.push("/login");

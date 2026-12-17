@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import {
   FaTools,
@@ -34,6 +34,10 @@ interface UnderDevelopmentProps {
   closeOnEscape?: boolean;
 }
 
+const subscribeToMount = () => () => {};
+const getClientMountSnapshot = () => true;
+const getServerMountSnapshot = () => false;
+
 export default function UnderDevelopment({
   title = "Under Development",
   description = "This section is currently being built and will be available soon.",
@@ -51,21 +55,18 @@ export default function UnderDevelopment({
   closeOnBackdrop = true,
   closeOnEscape = true,
 }: UnderDevelopmentProps) {
-  const [mounted, setMounted] = useState(false);
-  const [visible, setVisible] = useState(false);
+  const mounted = useSyncExternalStore(
+    subscribeToMount,
+    getClientMountSnapshot,
+    getServerMountSnapshot,
+  );
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
 
-  // Ensure we only render portal on client after hydration
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Handle open/close with enter + exit animation
+  // Manage focus when the dialog opens or closes.
   useEffect(() => {
     if (open) {
       previouslyFocused.current = document.activeElement as HTMLElement | null;
-      setVisible(true);
       // focus first focusable inside dialog
       requestAnimationFrame(() => {
         const focusable = dialogRef.current?.querySelector<HTMLElement>(
@@ -74,7 +75,6 @@ export default function UnderDevelopment({
         focusable?.focus();
       });
     } else {
-      setVisible(false);
       // restore focus
       previouslyFocused.current?.focus?.();
     }
@@ -127,7 +127,7 @@ export default function UnderDevelopment({
   }, [open, lockScroll]);
 
   if (!mounted) return null;
-  if (!visible) return null;
+  if (!open) return null;
 
   return createPortal(
     <div

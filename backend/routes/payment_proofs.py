@@ -98,7 +98,13 @@ def upload_payment_proof(submission_id):
                 submission.abstract_drive_view_url or submission.abstract_drive_download_url,
             )
         except ValueError as error:
-            return jsonify({'detail': str(error)}), 409
+            current_app.logger.warning(
+                'Payment proof Drive precondition failed for submission %s (%s)',
+                submission_id, type(error).__name__,
+            )
+            return jsonify({
+                'detail': 'The payment proof could not be uploaded for this submission. Contact support if the issue continues.',
+            }), 409
         except (HttpError, OSError) as error:
             current_app.logger.warning('Drive payment proof upload failed (%s)', type(error).__name__)
             return jsonify({'detail': 'Could not save proof of payment to Google Drive. Try again.'}), 502

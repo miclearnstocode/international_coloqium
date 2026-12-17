@@ -1,9 +1,9 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 from datetime import date, datetime, time, timedelta, timezone
-import traceback
 from models import db, Event, ContentAuditLog
 from utils.decorators import super_admin_required
+from utils.errors import internal_error_response
 
 events_bp = Blueprint('events', __name__)
 EVENT_TIMEZONE = timezone(timedelta(hours=8))
@@ -72,9 +72,8 @@ def get_event_countdown():
         })
         response.headers["Cache-Control"] = "no-store"
         return response, 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load the event countdown. Please try again.')
 
 
 @events_bp.route('/api/events', methods=['GET', 'OPTIONS'])
@@ -90,9 +89,8 @@ def list_events():
 
         events = q.order_by(Event.item_order.asc(), Event.date.asc()).all()
         return jsonify([e.to_dict() for e in events]), 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load events. Please try again.')
 
 
 @events_bp.route('/api/admin/events', methods=['GET', 'OPTIONS'])
@@ -103,9 +101,8 @@ def admin_list_events():
     try:
         events = Event.query.order_by(Event.item_order.asc(), Event.date.asc()).all()
         return jsonify([e.to_dict() for e in events]), 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load events. Please try again.')
 
 
 @events_bp.route('/api/admin/events', methods=['POST', 'OPTIONS'])
@@ -154,10 +151,9 @@ def create_event():
             "message": "Event created successfully",
             "event": new_event.to_dict(),
         }), 201
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not create the event. Please try again.')
 
 
 @events_bp.route('/api/admin/events/<int:event_id>', methods=['PUT', 'OPTIONS'])
@@ -240,10 +236,9 @@ def update_event(event_id):
             "message": "Event updated successfully",
             "event": event.to_dict(),
         }), 200
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not update the event. Please try again.')
 
 
 @events_bp.route('/api/admin/events/<int:event_id>', methods=['DELETE', 'OPTIONS'])
@@ -272,10 +267,9 @@ def delete_event(event_id):
         db.session.commit()
 
         return jsonify({"message": "Event deleted successfully"}), 200
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not delete the event. Please try again.')
 
 
 @events_bp.route('/api/admin/events/reorder', methods=['PUT', 'OPTIONS'])
@@ -296,10 +290,9 @@ def reorder_events():
 
         db.session.commit()
         return jsonify({"message": "Events reordered successfully"}), 200
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not reorder events. Please try again.')
 
 
 @events_bp.route('/api/admin/events/bulk-save', methods=['PUT', 'OPTIONS'])
@@ -364,7 +357,6 @@ def bulk_save_events():
             "message": "Events saved successfully",
             "events": [e.to_dict() for e in saved],
         }), 200
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not save events. Please try again.')

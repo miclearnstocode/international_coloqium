@@ -1,8 +1,8 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
-import traceback
 from models import db, PageContent, PageContentItem, ContentAuditLog
 from utils.decorators import super_admin_required
+from utils.errors import internal_error_response
 
 content_bp = Blueprint('content', __name__)
 
@@ -80,9 +80,8 @@ def read_page_content(page_slug):
         response = jsonify({"content": content, "items": list_items})
         response.headers['Cache-Control'] = 'no-store'
         return response, 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load page content. Please try again.')
 
 
 
@@ -93,7 +92,9 @@ def update_page_content(page_slug):
         return jsonify({})
     try:
         user_id = get_jwt_identity()
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send content updates as JSON"}), 400
         updates = data.get('updates', [])  # [{section_key, field_key, field_value, field_type}]
 
         lists = data.get('items', {})
@@ -160,10 +161,9 @@ def update_page_content(page_slug):
         db.session.commit()
         return jsonify({"message": "Content updated successfully"}), 200
 
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not update page content. Please try again.')
 
 
 
@@ -173,7 +173,9 @@ def update_page_items(page_slug, section_key):
     if request.method == 'OPTIONS':
         return jsonify({})
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"detail": "Send list items as JSON"}), 400
         items = data.get('items', [])  # list of dicts
 
         if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
@@ -186,10 +188,9 @@ def update_page_items(page_slug, section_key):
         db.session.commit()
         return jsonify({"message": "Items updated successfully"}), 200
 
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not update page items. Please try again.')
 
 
 
@@ -244,10 +245,9 @@ def seed_page_content(page_slug):
             "items_created": created_items
         }), 200
 
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+        return internal_error_response('Could not seed page content. Please try again.')
 
 
 
@@ -260,7 +260,6 @@ def get_audit_log(page_slug):
         logs = ContentAuditLog.query.filter_by(page_slug=page_slug)\
             .order_by(ContentAuditLog.created_at.desc()).limit(100).all()
         return jsonify([l.to_dict() for l in logs]), 200
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"detail": str(e)}), 500
+    except Exception:
+        return internal_error_response('Could not load the content audit log. Please try again.')
 

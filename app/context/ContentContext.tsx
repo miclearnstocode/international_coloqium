@@ -1,14 +1,55 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo, ReactNode, } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { apiFetch } from "../lib/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 const DRAFT_STORAGE_KEY = "symposium_draft_content";
 
+type ContentItem = Record<string, unknown>;
+type DraftSection = {
+  section: string;
+  fields: { key: string; value: string }[];
+  list?: { key: string; items: ContentItem[] };
+};
+
+const subscribeToSearch = (callback: () => void) => {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+};
+const getSearchSnapshot = () => window.location.search;
+const getServerSearchSnapshot = () => "";
+
+function readLocalDraft(pageSlug: string) {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+
+    const drafts = JSON.parse(raw) as Record<string, DraftSection[]>;
+    const pageDraft = drafts[pageSlug];
+    if (!pageDraft) return null;
+
+    const content: Record<string, Record<string, string>> = {};
+    const items: Record<string, ContentItem[]> = {};
+    pageDraft.forEach((section) => {
+      section.fields?.forEach((field) => {
+        content[section.section] ??= {};
+        const key = field.key.includes(".") ? field.key.split(".").slice(1).join(".") : field.key;
+        content[section.section][key] = field.value;
+      });
+      if (section.list) items[section.list.key] = section.list.items;
+    });
+
+    return { content, items };
+  } catch (error) {
+    console.error("[ContentContext] Failed to read local draft:", error);
+    return null;
+  }
+}
+
 interface ContentContextType {
   content: Record<string, Record<string, string>>;
-  items: Record<string, any[]>;
+  items: Record<string, ContentItem[]>;
   isEditMode: boolean;
   isSuperAdmin: boolean;
   isPreviewMode: boolean;
@@ -16,11 +57,11 @@ interface ContentContextType {
   loading: boolean;
   toggleEditMode: () => void;
   updateField: (section: string, field: string, value: string) => void;
-  updateItems: (section: string, items: any[]) => void;
+  updateItems: (section: string, items: ContentItem[]) => void;
   saveContent: () => Promise<void>;
   refreshContent: () => Promise<void>;
   getField: (key: string) => string;
-  getList: (key: string) => any[];
+  getList: (key: string) => ContentItem[];
 }
 
 const ContentContext = createContext<ContentContextType | null>(null);
@@ -38,25 +79,25 @@ export function ContentProvider({
   pageSlug: string;
   children: ReactNode;
 }) {
-  const [wantsEdit, setWantsEdit] = useState(false);
-  const [wantsPreview, setWantsPreview] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    setWantsEdit(params.get("edit") === "1");
-    setWantsPreview(params.get("preview") === "1");
-  }, []);
+  const search = useSyncExternalStore(
+    subscribeToSearch,
+    getSearchSnapshot,
+    getServerSearchSnapshot,
+  );
+  const params = new URLSearchParams(search);
+  const wantsEdit = params.get("edit") === "1";
+  const wantsPreview = params.get("preview") === "1";
 
   const [content, setContent] = useState<Record<string, Record<string, string>>>({});
-  const [items, setItems] = useState<Record<string, any[]>>({});
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [items, setItems] = useState<Record<string, ContentItem[]>>({});
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [isEditModeOverride, setIsEditModeOverride] = useState<boolean | null>(null);
+  const isEditMode = isEditModeOverride ?? (wantsEdit && isSuperAdmin);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [pendingFields, setPendingFields] = useState<Record<string, Record<string, string>>>({});
-  const [pendingItems, setPendingItems] = useState<Record<string, any[]>>({});
+  const [pendingItems, setPendingItems] = useState<Record<string, ContentItem[]>>({});
 
   const pendingFieldsRef = useRef(pendingFields);
   const pendingItemsRef = useRef(pendingItems);
@@ -68,69 +109,29 @@ export function ContentProvider({
       const res = await apiFetch(`/api/content/${pageSlug}`);
       if (res.ok) {
         const data = await res.json();
-        setContent(data.content || {});
-        setItems(data.items || {});
+        const nextContent = data.content || {};
+        const nextItems = data.items || {};
+        if (wantsPreview) {
+          const draft = readLocalDraft(pageSlug);
+          if (draft) {
+            Object.entries(draft.content).forEach(([section, fields]) => {
+              nextContent[section] = { ...(nextContent[section] || {}), ...fields };
+            });
+            Object.assign(nextItems, draft.items);
+          }
+        }
+        setContent(nextContent);
+        setItems(nextItems);
       }
     } catch (err) {
       console.error("[ContentContext] Failed to fetch content:", err);
     } finally {
       setLoading(false);
     }
-  }, [pageSlug]);
-
-  const applyLocalDraft = useCallback(() => {
-    if (!wantsPreview) return;
-    try {
-      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (!raw) return;
-
-      const drafts = JSON.parse(raw) as Record<
-        string,
-        {
-          section: string;
-          fields: { key: string; value: string }[];
-          list?: { key: string; items: any[] };
-        }[]
-      >;
-
-      const pageDraft = drafts[pageSlug];
-      if (!pageDraft) return;
-
-      const draftContent: Record<string, Record<string, string>> = {};
-      const draftItems: Record<string, any[]> = {};
-
-      pageDraft.forEach((section) => {
-        section.fields?.forEach((f) => {
-          if (!draftContent[section.section]) draftContent[section.section] = {};
-          const shortKey = f.key.includes(".") ? f.key.split(".").slice(1).join(".") : f.key;
-          draftContent[section.section][shortKey] = f.value;
-        });
-        if (section.list) draftItems[section.list.key] = section.list.items;
-      });
-
-      setContent((prev) => {
-        const merged = { ...prev };
-        Object.entries(draftContent).forEach(([section, fields]) => {
-          merged[section] = { ...(merged[section] || {}), ...fields };
-        });
-        return merged;
-      });
-      setItems((prev) => ({ ...prev, ...draftItems }));
-    } catch (err) {
-      console.error("[ContentContext] Failed to apply local draft:", err);
-    }
   }, [pageSlug, wantsPreview]);
 
   const verifyAdmin = useCallback(async () => {
     if (typeof window === "undefined") return false;
-
-    const token = localStorage.getItem("access_token");
-
-    if (!token) {
-      sessionStorage.removeItem("_adminVerified");
-      setIsSuperAdmin(false);
-      return false;
-    }
 
     const cached = sessionStorage.getItem("_adminVerified");
     if (cached !== null) {
@@ -140,9 +141,7 @@ export function ContentProvider({
     }
 
     try {
-      const res = await apiFetch(`/api/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiFetch(`/api/auth/me`);
 
       if (res.ok) {
         const user = await res.json();
@@ -166,23 +165,13 @@ export function ContentProvider({
       await fetchContent();
       const admin = await verifyAdmin();
 
-      if (admin && wantsEdit) {
-        setIsEditMode(true);
-        return;
-      }
-      setIsEditMode(false);
-
-      if (wantsEdit && typeof window !== "undefined") {
+      if (wantsEdit && !admin && typeof window !== "undefined") {
         const url = new URL(window.location.href);
         url.searchParams.delete("edit");
         window.history.replaceState(null, "", url.toString());
       }
     })();
   }, [fetchContent, verifyAdmin, wantsEdit]);
-
-  useEffect(() => {
-    if (!loading) applyLocalDraft();
-  }, [loading, applyLocalDraft]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -205,16 +194,13 @@ export function ContentProvider({
     setHasUnsavedChanges(true);
   }, []);
 
-  const updateItems = useCallback((section: string, newItems: any[]) => {
+  const updateItems = useCallback((section: string, newItems: ContentItem[]) => {
     setItems((prev) => ({ ...prev, [section]: newItems }));
     setPendingItems((prev) => ({ ...prev, [section]: newItems }));
     setHasUnsavedChanges(true);
   }, []);
 
   const saveContent = useCallback(async () => {
-    const token = localStorage.getItem("access_token");
-    if (!token) throw new Error("Not authenticated. Please login as admin.");
-
     const currentPendingFields = pendingFieldsRef.current;
     const currentPendingItems = pendingItemsRef.current;
 
@@ -232,13 +218,12 @@ export function ContentProvider({
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ updates }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).detail || "Failed to save content");
+        throw new Error(err.detail || "Failed to save content");
       }
     }
 
@@ -247,16 +232,14 @@ export function ContentProvider({
         `${API_BASE}/api/admin/content/${pageSlug}/items/${section_key}`,
         {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ items: sectionItems }),
         }
       );
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).detail || `Failed to save items for ${section_key}`);
+        throw new Error(err.detail || `Failed to save items for ${section_key}`);
       }
     }
 
@@ -268,18 +251,16 @@ export function ContentProvider({
 
   const toggleEditMode = useCallback(() => {
     if (!isSuperAdmin) return;
-    setIsEditMode((prev) => {
-      const next = !prev;
-      if (prev && hasUnsavedChanges) {
-        if (!confirm("You have unsaved changes. Discard them?")) return prev;
-        setPendingFields({});
-        setPendingItems({});
-        setHasUnsavedChanges(false);
-        fetchContent();
-      }
-      return next;
-    });
-  }, [isSuperAdmin, hasUnsavedChanges, fetchContent]);
+    const next = !isEditMode;
+    if (isEditMode && hasUnsavedChanges) {
+      if (!confirm("You have unsaved changes. Discard them?")) return;
+      setPendingFields({});
+      setPendingItems({});
+      setHasUnsavedChanges(false);
+      void fetchContent();
+    }
+    setIsEditModeOverride(next);
+  }, [isSuperAdmin, isEditMode, hasUnsavedChanges, fetchContent]);
 
   // ==========================================
   // THE FIX: Properly split "section.field" keys

@@ -9,7 +9,7 @@ export interface FieldDefinition {
 export interface ListDefinition {
     key: string;
     label: string;
-    items: Record<string, any>[];
+    items: Record<string, unknown>[];
     itemFields?: string[];
 }
 

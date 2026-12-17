@@ -58,8 +58,7 @@ export default function RegisterPage() {
       const data = await res.json();
 
       if (res.ok) {
-        // Store the token and user data
-        localStorage.setItem("access_token", data.access_token);
+        // Store non-sensitive display data; authentication is cookie-based
         localStorage.setItem("user", JSON.stringify(data.user));
 
         // Show success modal instead of alert

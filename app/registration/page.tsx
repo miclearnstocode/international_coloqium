@@ -4,7 +4,8 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import UnderDevelopment from "../components/UnderDevelopment";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { useInView, useScrollProgress } from "@/app/hooks/scroll-effects";
 import { 
   FaBook, FaCertificate, FaUtensils,
   FaRegCalendarAlt, FaInfoCircle, FaDollarSign, FaRegUser, 
@@ -13,63 +14,6 @@ import {
   FaEnvelope, FaUserCheck, FaTimesCircle, FaCreditCard, FaCheckDouble,
   FaUsersCog, FaClipboardList, FaBullseye, FaCheckCircle, FaBookOpen,
 } from "react-icons/fa";
-
-//  Reusable scroll-reveal hook 
-function useInView<T extends HTMLElement>(options?: IntersectionObserverInit) {
-  const ref = useRef<T | null>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.15, ...options }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, inView };
-}
-
-//  Scroll progress hook 
-function useScrollProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const total = rect.height + vh;
-      const passed = vh - rect.top;
-      setProgress(Math.max(0, Math.min(1, passed / total)));
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  return { ref, progress };
-}
 
 //  Page-wide scroll progress bar 
 function ScrollProgressBar() {
@@ -105,13 +49,13 @@ function ScrollProgressBar() {
 
 export default function RegistrationPage() {
   // Reveal hooks
-  const heroReveal = useInView<HTMLDivElement>();
-  const feesReveal = useInView<HTMLDivElement>();
-  const infoReveal = useInView<HTMLDivElement>();
-  const paymentReveal = useInView<HTMLDivElement>();
-  const ctaReveal = useInView<HTMLDivElement>();
-  const heroScroll = useScrollProgress<HTMLElement>();
-  const feesScroll = useScrollProgress<HTMLElement>();
+  const [heroRevealRef, heroRevealInView] = useInView<HTMLDivElement>();
+  const [feesRevealRef, feesRevealInView] = useInView<HTMLDivElement>();
+  const [infoRevealRef, infoRevealInView] = useInView<HTMLDivElement>();
+  const [paymentRevealRef, paymentRevealInView] = useInView<HTMLDivElement>();
+  const [ctaRevealRef, ctaRevealInView] = useInView<HTMLDivElement>();
+  const [heroScrollRef, heroScrollProgress] = useScrollProgress<HTMLElement>();
+  const [feesScrollRef, feesScrollProgress] = useScrollProgress<HTMLElement>();
   const [showDevModal, setShowDevModal] = useState(false);
 
   const inclusions = [
@@ -318,8 +262,8 @@ export default function RegistrationPage() {
 
       {/* PAGE HERO */}
       <section
-        ref={heroScroll.ref}
-        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroReveal.inView ? "in-view" : ""}`}
+        ref={heroScrollRef}
+        className={`relative bg-white overflow-hidden border-b border-zinc-100 ${heroRevealInView ? "in-view" : ""}`}
       >
         <div
           aria-hidden
@@ -331,7 +275,7 @@ export default function RegistrationPage() {
         />
         <div
           className="hidden md:block absolute top-1/2 right-8 w-[45%] pointer-events-none z-10"
-          style={{ transform: `translateY(calc(-50% + ${(heroScroll.progress - 0.5) * -30}px))` }}
+          style={{ transform: `translateY(calc(-50% + ${(heroScrollProgress - 0.5) * -30}px))` }}
         >
           <Image
             src="https://res.cloudinary.com/xbloqjom/image/upload/v1794368626/illustration2.png"
@@ -344,7 +288,7 @@ export default function RegistrationPage() {
         </div>
 
         <div
-          ref={heroReveal.ref} className="max-w-350 mx-auto px-8 py-16 relative z-20">
+          ref={heroRevealRef} className="max-w-350 mx-auto px-8 py-16 relative z-20">
           <div className="max-w-xl">
             <h1 className="text-5xl font-bold text-[#0A2540] mb-4 reveal-up stagger-1">
               Registration
@@ -358,7 +302,7 @@ export default function RegistrationPage() {
       </section>
 
       {/* IMPORTANT DATES & WORKFLOW */}
-      <section ref={infoReveal.ref} className={`bg-white py-16 border-b border-zinc-100 relative overflow-hidden ${infoReveal.inView ? "in-view" : ""}`}>
+      <section ref={infoRevealRef} className={`bg-white py-16 border-b border-zinc-100 relative overflow-hidden ${infoRevealInView ? "in-view" : ""}`}>
         <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-56 w-56 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-56 w-56 rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         
@@ -459,7 +403,7 @@ export default function RegistrationPage() {
                             <li>Registration is required for accepted presenters within the prescribed registration period.</li>
                             <li>At least one author of each accepted abstract must register.</li>
                             <li>Only registered presenters will be included in the final scientific program.</li>
-                            <li>Acceptance for symposium presentation does not guarantee journal publication. All endorsed manuscripts must undergo the journal's independent evaluation and peer-review process.</li>
+                            <li>Acceptance for symposium presentation does not guarantee journal publication. All endorsed manuscripts must undergo the journal&apos;s independent evaluation and peer-review process.</li>
                           </ul>
                         </div>
                       </div>
@@ -474,13 +418,13 @@ export default function RegistrationPage() {
       </section>
 
       {/* == REGISTRATION FEES + PAYMENT ACCOUNT == */}
-      <section ref={feesScroll.ref} className="py-16 relative overflow-hidden">
+      <section ref={feesScrollRef} className="py-16 relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[70%] rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#76B947]/10 blur-3xl" />
 
         <div
-          ref={feesReveal.ref}
-          className={`relative max-w-350 mx-auto px-8 grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch ${feesReveal.inView ? "in-view" : ""}`}
+          ref={feesRevealRef}
+          className={`relative max-w-350 mx-auto px-8 grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch ${feesRevealInView ? "in-view" : ""}`}
         >
           {/* Registration Fees Card */}
           <div className="premium-card reveal-up stagger-1 flex h-full min-w-0 flex-col gap-5 rounded-3xl border border-zinc-200 bg-white p-4 sm:p-6">
@@ -514,7 +458,7 @@ export default function RegistrationPage() {
               <section className="relative mt-2 rounded-2xl border border-[#8BCC49] bg-[#F3F9ED] px-3 pb-4 pt-6">
                 <h3 className="absolute -top-4 left-3 flex items-center gap-2 rounded-xl bg-[#32770B] px-3 py-2 text-sm font-extrabold uppercase text-white sm:px-4">
                   <FaCheckCircle aria-hidden="true" className="shrink-0" />
-                  What's Included
+                  What&apos;s Included
                 </h3>
                 <ul className="grid grid-cols-2 gap-y-4 min-[520px]:grid-cols-4">
                   {inclusions.map(({ icon: Icon, label }, index) => (
@@ -583,7 +527,7 @@ export default function RegistrationPage() {
       </section>
 
       {/* == BOTTOM CTA == */}
-      <section ref={ctaReveal.ref} className={`py-16 relative overflow-hidden ${ctaReveal.inView ? "in-view" : ""}`}>
+      <section ref={ctaRevealRef} className={`py-16 relative overflow-hidden ${ctaRevealInView ? "in-view" : ""}`}>
         <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-40 w-40 rounded-full bg-[#F0C674]/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-40 w-40 rounded-full bg-[#4FC3F7]/10 blur-3xl" />
         <div className="relative max-w-350 mx-auto px-8">

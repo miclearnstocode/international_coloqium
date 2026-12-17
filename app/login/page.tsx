@@ -37,18 +37,16 @@ export default function LoginPage() {
         setRememberMe(true);
       }
 
-      // 2. Check if user already has an active, valid session
-      const token = localStorage.getItem("access_token");
+      // 2. Check if user already has an active, valid cookie session
       const userStr = localStorage.getItem("user");
 
-      if (token && userStr) {
+      if (userStr) {
         try {
-          const res = await apiFetch("/api/auth/me", {
-            headers: { Authorization: `Bearer ${token}` },
-          });
+          const res = await apiFetch("/api/auth/me");
 
           if (res.ok) {
             const user = await res.json();
+            localStorage.setItem("user", JSON.stringify(user));
             // User is already logged in — auto-redirect so they don't have to login every time
             if (user.role === "evaluator") {
               router.replace("/evaluator");
@@ -64,9 +62,6 @@ export default function LoginPage() {
               return;
             }
           } else {
-            // Token expired or invalid: clear stale credentials
-            localStorage.removeItem("access_token");
-            localStorage.removeItem("refresh_token");
             localStorage.removeItem("user");
           }
         } catch (err) {
@@ -103,9 +98,7 @@ export default function LoginPage() {
       }
 
       if (res.ok) {
-        // Store the token and user data
-        localStorage.setItem("access_token", data.access_token);
-        localStorage.setItem("refresh_token", data.refresh_token);
+        // Tokens are stored in secure HTTP-only cookies by the backend
         localStorage.setItem("user", JSON.stringify(data.user));
 
         // Manage Remember Me persistence
